@@ -6,7 +6,7 @@
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
-      <a href="/learn" class="cc-btn-secondary text-xs">&larr; All Modules</a>
+      <a id="lesson-all-btn" href="/learn" class="cc-btn-secondary text-xs">&larr; All Modules</a>
       <span id="lesson-module-badge" class="cc-badge-neutral">Module</span>
       <span id="lesson-status-badge"></span>
     </div>
@@ -113,6 +113,9 @@ document.addEventListener('DOMContentLoaded', async function () {
     var res = await CC.api('/api/learn/' + encodeURIComponent(slug));
     lessonData = res.lesson;
 
+    if (lessonData.language) {
+      document.getElementById('lesson-all-btn').href = '/learn?language=' + encodeURIComponent(lessonData.language);
+    }
     document.getElementById('lesson-module-badge').textContent = 'Module ' + lessonData.module_number;
     document.getElementById('lesson-title').textContent = lessonData.title;
     document.getElementById('lesson-summary').textContent = lessonData.summary;

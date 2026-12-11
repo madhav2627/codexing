@@ -67,7 +67,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var lessons = res.lessons || [];
     if (!lessons.length) {
-      listEl.innerHTML = '<div class="cc-card p-8 text-center text-sm text-ink-muted">Curriculum modules for this language are coming soon. Switch to Python for the complete 15-module path or practice in the <a href="/ide" class="text-accent underline">Practice IDE</a>.</div>';
+      var activeLabel = (langSelect.options[langSelect.selectedIndex] && langSelect.options[langSelect.selectedIndex].textContent) || 'this language';
+      listEl.innerHTML = '<div class="cc-card p-8 text-center text-sm text-ink-muted">Curriculum modules for ' + CC.escapeHtml(activeLabel.replace(' (Coming Soon)', '')) + ' are coming soon. Switch to Python or Java for full interactive courses, or practice in the <a href="/ide" class="text-accent underline">Practice IDE</a>.</div>';
       return;
     }
 
@@ -98,8 +99,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }).join('');
   }
 
-  langSelect.addEventListener('change', function () { loadCourse(langSelect.value); });
-  loadCourse('python').catch(function (err) { CC.toast(err.message, 'error'); });
+  var params = new URLSearchParams(window.location.search);
+  var defaultPrefLang = {{ ((current_user.preferred_language.slug if current_user and current_user.preferred_language and current_user.preferred_language.has_curriculum else 'python') | tojson) }};
+  var initialLang = params.get('language') || defaultPrefLang || 'python';
+
+  langSelect.addEventListener('change', function () {
+    var nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('language', langSelect.value);
+    window.history.replaceState({}, '', nextUrl.toString());
+    loadCourse(langSelect.value);
+  });
+  loadCourse(initialLang).catch(function (err) { CC.toast(err.message, 'error'); });
 });
 </script>
 {% endblock %}

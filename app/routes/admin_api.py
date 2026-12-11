@@ -519,10 +519,25 @@ def admin_delete_test_case(tc_type: str, tc_id: int):
 # ---------------------------------------------------------------------------
 # Learning Content Manager
 # ---------------------------------------------------------------------------
+def _sync_language_curriculum(language_id: int | None) -> None:
+    if not language_id:
+        return
+    lang = db.session.get(Language, language_id)
+    if lang:
+        lang.has_curriculum = Lesson.query.filter_by(language_id=lang.id, is_published=True).count() > 0
+
+
 @admin_api.get("/learn")
 @require_roles("HOST", "ADMIN")
 def admin_list_lessons():
-    lessons = Lesson.query.order_by(Lesson.language_id, Lesson.module_number).all()
+    q = Lesson.query
+    lang_slug = (request.args.get("language") or "").strip().lower()
+    if lang_slug:
+        lang = Language.query.filter_by(slug=slugify(lang_slug)).first()
+        if not lang:
+            return jsonify({"lessons": []})
+        q = q.filter_by(language_id=lang.id)
+    lessons = q.order_by(Lesson.language_id, Lesson.module_number, Lesson.id).all()
     return jsonify({"lessons": [l.to_dict(include_content=True, hide_quiz_answers=False) for l in lessons]})
 
 
@@ -537,24 +552,25 @@ def admin_create_lesson():
     if not lang:
         return jsonify({"error": "Invalid language."}), 400
 
-    base_slug = slugify(data.get("slug") or title)
+    base_slug = slugify(data.get("slug") or f"{lang.slug}-{title}" if lang.slug != "python" else title)
     slug = base_slug
     i = 2
     while Lesson.query.filter_by(slug=slug).first():
         slug = f"{base_slug}-{i}"
         i += 1
 
+    lang_count = Lesson.query.filter_by(language_id=lang.id).count()
     lesson = Lesson(
         language_id=lang.id,
-        module_number=int(data.get("module_number") or (Lesson.query.count() + 1)),
+        module_number=int(data.get("module_number") or (lang_count + 1)),
         slug=slug,
         title=title[:160],
         summary=(data.get("summary") or "").strip()[:255],
         explanation_markdown=data.get("explanation_markdown") or "",
-        examples_json=data.get("examples") or [],
-        breakdown_json=data.get("breakdown") or [],
-        common_mistakes_json=data.get("common_mistakes") or [],
-        quiz_json=data.get("quiz") or [],
+        examples_json=data.get("examples") if isinstance(data.get("examples"), list) else [],
+        breakdown_json=data.get("breakdown") if isinstance(data.get("breakdown"), list) else [],
+        common_mistakes_json=data.get("common_mistakes") if isinstance(data.get("common_mistakes"), list) else [],
+        quiz_json=data.get("quiz") if isinstance(data.get("quiz"), list) else [],
         practice_prompt=data.get("practice_prompt") or "",
         practice_starter_code=data.get("practice_starter_code") or "",
         practice_expected_output=data.get("practice_expected_output") or "",
@@ -563,6 +579,8 @@ def admin_create_lesson():
         is_published=bool(data.get("is_published", True)),
     )
     db.session.add(lesson)
+    db.session.flush()
+    _sync_language_curriculum(lang.id)
     db.session.commit()
     return jsonify({"message": "Lesson created.", "lesson": lesson.to_dict(include_content=True, hide_quiz_answers=False)}), 201
 
@@ -574,6 +592,13 @@ def admin_update_lesson(lesson_id: int):
     if not lesson:
         return jsonify({"error": "Lesson not found."}), 404
     data = request.get_json(silent=True) or {}
+    old_lang_id = lesson.language_id
+    if "language" in data and data["language"]:
+        new_lang = Language.query.filter_by(slug=slugify(data["language"])).first()
+        if not new_lang:
+            return jsonify({"error": "Invalid language."}), 400
+        lesson.language_id = new_lang.id
+
     for field in (
         "title",
         "summary",
@@ -590,16 +615,20 @@ def admin_update_lesson(lesson_id: int):
         lesson.xp_reward = int(data["xp_reward"])
     if "is_published" in data:
         lesson.is_published = bool(data["is_published"])
-    if "examples" in data:
+    if "examples" in data and isinstance(data["examples"], list):
         lesson.examples_json = data["examples"]
-    if "breakdown" in data:
+    if "breakdown" in data and isinstance(data["breakdown"], list):
         lesson.breakdown_json = data["breakdown"]
-    if "common_mistakes" in data:
+    if "common_mistakes" in data and isinstance(data["common_mistakes"], list):
         lesson.common_mistakes_json = data["common_mistakes"]
-    if "quiz" in data:
+    if "quiz" in data and isinstance(data["quiz"], list):
         lesson.quiz_json = data["quiz"]
     if "linked_problem_id" in data:
         lesson.linked_problem_id = int(data["linked_problem_id"]) if data["linked_problem_id"] else None
+    db.session.flush()
+    _sync_language_curriculum(old_lang_id)
+    if lesson.language_id != old_lang_id:
+        _sync_language_curriculum(lesson.language_id)
     db.session.commit()
     return jsonify({"message": "Lesson updated.", "lesson": lesson.to_dict(include_content=True, hide_quiz_answers=False)})
 
@@ -610,7 +639,10 @@ def admin_delete_lesson(lesson_id: int):
     lesson = db.session.get(Lesson, lesson_id)
     if not lesson:
         return jsonify({"error": "Lesson not found."}), 404
+    lang_id = lesson.language_id
     db.session.delete(lesson)
+    db.session.flush()
+    _sync_language_curriculum(lang_id)
     db.session.commit()
     return jsonify({"message": "Lesson deleted."})
 

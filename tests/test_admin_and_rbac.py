@@ -142,3 +142,56 @@ def test_host_admin_problem_import_student_suspension_and_rbac(client, app):
     api_post(client, "/api/auth/logout", {})
     bob_login = api_post(client, "/api/auth/login", {"email": "bob@example.com", "password": "Password123"})
     assert bob_login.status_code == 403
+
+
+def test_java_curriculum_and_admin_learning_sync(client):
+    login_user(client, "host@codexing.local", "ChangeMeHost123!")
+
+    # Java course has all 15 modules and has_curriculum=True
+    java_learn = client.get("/api/learn?language=java")
+    assert java_learn.status_code == 200
+    j_json = java_learn.get_json()
+    assert len(j_json["lessons"]) == 15
+    java_lang = next(l for l in j_json["languages"] if l["slug"] == "java")
+    assert java_lang["has_curriculum"] is True
+
+    detail = client.get("/api/learn/introduction-to-java")
+    assert detail.status_code == 200
+    lesson = detail.get_json()["lesson"]
+    assert lesson["language"] == "java"
+    assert len(lesson["examples"]) >= 1
+    assert len(lesson["quiz"]) >= 1
+    assert "public class Main" in lesson["practice_starter_code"]
+    assert client.get("/learn/introduction-to-java").status_code == 200
+
+    # Creating and deleting a lesson in Admin API dynamically syncs Language.has_curriculum
+    created = api_post(
+        client,
+        "/api/admin/learn",
+        {
+            "title": "C Pointers Intro",
+            "language": "c",
+            "module_number": 1,
+            "is_published": True,
+            "summary": "Learn pointer basics",
+            "explanation_markdown": "Pointers store memory addresses.",
+            "examples": [{"title": "Addr", "code": "int x = 5;", "output": "", "note": "Basic"}],
+            "quiz": [{"question": "What operator gets an address?", "options": ["*", "&", "%", "@"], "correct_index": 1, "explanation": "& gets address"}],
+            "practice_prompt": "Print 5",
+            "practice_starter_code": "#include <stdio.h>\nint main(){return 0;}",
+            "practice_expected_output": "5",
+        },
+    )
+    assert created.status_code == 201
+    cid = created.get_json()["lesson"]["id"]
+
+    langs_after_create = client.get("/api/languages").get_json()["languages"]
+    c_lang = next(l for l in langs_after_create if l["slug"] == "c")
+    assert c_lang["has_curriculum"] is True
+
+    deleted = api_delete(client, f"/api/admin/learn/{cid}")
+    assert deleted.status_code == 200
+
+    langs_after_del = client.get("/api/languages").get_json()["languages"]
+    c_lang_after = next(l for l in langs_after_del if l["slug"] == "c")
+    assert c_lang_after["has_curriculum"] is False
