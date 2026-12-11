@@ -1,0 +1,96 @@
+{% extends "app_shell.html" %}
+{% block title %}Daily Challenge{% endblock %}
+{% block page_heading %}Daily Challenge{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Today's Challenge Hero Card -->
+  <div id="dc-hero" class="cc-card p-6">
+    <p class="text-xs text-ink-faint">Loading today's challenge...</p>
+  </div>
+
+  <!-- Past 30 Days History -->
+  <div class="cc-card overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-line">
+      <h3 class="text-sm font-semibold text-ink">Daily Challenge History</h3>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-line bg-elevated/40 text-xs text-ink-muted">
+            <th class="py-2.5 px-4">Date</th>
+            <th class="py-2.5 px-4">Problem</th>
+            <th class="py-2.5 px-4">Difficulty</th>
+            <th class="py-2.5 px-4 text-right">Bonus</th>
+            <th class="py-2.5 px-4 text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody id="dc-history" class="divide-y divide-line text-xs">
+          <tr><td colspan="5" class="py-6 text-center text-ink-faint">Loading history...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  try {
+    var res = await CC.api('/api/daily-challenge');
+    var today = res.today;
+    var hero = document.getElementById('dc-hero');
+    if (today && today.problem) {
+      hero.innerHTML =
+        '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+        '<div>' +
+        '<div class="flex flex-wrap items-center gap-2 mb-2">' +
+        '<span class="cc-badge-accent">Daily Challenge · ' + CC.escapeHtml(today.date) + '</span>' +
+        CC.difficultyBadge(today.problem.difficulty) +
+        (today.completed ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Completed</span>' : '') +
+        '</div>' +
+        '<h2 class="text-xl font-semibold text-ink">' + CC.escapeHtml(today.problem.title) + '</h2>' +
+        '<p class="mt-1 text-sm text-ink-muted">Solve today to earn ' + today.problem.xp_reward + ' XP + ' + today.bonus_xp + ' Daily Bonus XP.</p>' +
+        '</div>' +
+        '<div class="flex flex-col sm:items-end gap-2 shrink-0">' +
+        '<span id="dc-timer" class="font-mono text-xs text-ink-faint tabular-nums"></span>' +
+        '<a href="/problems/' + CC.escapeHtml(today.problem.slug) + '" class="cc-btn-primary">' + (today.completed ? 'Review Problem' : 'Solve Now') + '</a>' +
+        '</div></div>';
+
+      var sec = today.seconds_remaining || 0;
+      function tick() {
+        var h = Math.floor(sec / 3600);
+        var m = Math.floor((sec % 3600) / 60);
+        var s = sec % 60;
+        var el = document.getElementById('dc-timer');
+        if (el) el.textContent = 'Next challenge in ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        if (sec > 0) sec -= 1;
+      }
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    var tbody = document.getElementById('dc-history');
+    var hist = res.history || [];
+    if (!hist.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-ink-faint">No daily history yet.</td></tr>';
+    } else {
+      tbody.innerHTML = hist.map(function (h) {
+        return (
+          '<tr class="hover:bg-elevated/40">' +
+          '<td class="py-3 px-4 font-mono text-ink-muted">' + CC.escapeHtml(h.date) + '</td>' +
+          '<td class="py-3 px-4"><a href="/problems/' + CC.escapeHtml(h.problem.slug) + '" class="font-medium text-ink hover:text-accent">' + CC.escapeHtml(h.problem.title) + '</a></td>' +
+          '<td class="py-3 px-4">' + CC.difficultyBadge(h.problem.difficulty) + '</td>' +
+          '<td class="py-3 px-4 text-right text-ink-muted tabular-nums">+' + h.bonus_xp + ' XP</td>' +
+          '<td class="py-3 px-4 text-right">' + (h.completed ? '<span class="text-emerald-500 font-medium">Completed</span>' : '<span class="text-ink-faint">Missed / Open</span>') + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,216 @@
+{% extends "app_shell.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_heading %}Account Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+  <!-- Profile & Languages -->
+  <form id="settings-profile-form" class="cc-card p-6 space-y-5">
+    <div>
+      <h2 class="text-base font-semibold text-ink">Profile &amp; Languages</h2>
+      <p class="mt-0.5 text-xs text-ink-muted">Customize your display details, theme, and supported programming languages.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-medium text-ink-muted mb-1.5">Full Name</label>
+        <input id="set-name" type="text" required class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-ink-muted mb-1.5">Avatar Color</label>
+        <select id="set-color" class="cc-select w-full">
+          <option value="#3b82f6">Blue</option>
+          <option value="#10b981">Emerald</option>
+          <option value="#8b5cf6">Violet</option>
+          <option value="#f59e0b">Amber</option>
+          <option value="#ec4899">Rose</option>
+          <option value="#6366f1">Indigo</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-ink-muted mb-1.5">Bio</label>
+      <textarea id="set-bio" rows="2" class="cc-input" placeholder="Tell your friends what you are learning..."></textarea>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-medium text-ink-muted mb-1.5">Preferred Language</label>
+        <select id="set-pref-lang" class="cc-select w-full"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-ink-muted mb-1.5">Appearance Theme</label>
+        <select id="set-theme" class="cc-select w-full">
+          <option value="dark">Dark (Default)</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-ink-muted mb-2">Additional Supported Languages</label>
+      <div id="set-extra-langs" class="flex flex-wrap gap-3 text-xs"></div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-ink-muted mb-2">Notification Preferences</label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <label class="flex items-center gap-2"><input type="checkbox" id="np-daily" class="accent-blue-500" /> Daily challenge alerts</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="np-contests" class="accent-blue-500" /> Contest announcements</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="np-ach" class="accent-blue-500" /> Achievement unlocks</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="np-friend" class="accent-blue-500" /> Friend activity updates</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="np-ann" class="accent-blue-500" /> Admin announcements</label>
+      </div>
+    </div>
+
+    <div class="flex justify-end">
+      <button type="submit" class="cc-btn-primary text-xs">Save Settings</button>
+    </div>
+  </form>
+
+  <!-- Change Password -->
+  <form id="settings-pw-form" class="cc-card p-6 space-y-4">
+    <div>
+      <h2 class="text-base font-semibold text-ink">Change Password</h2>
+      <p class="mt-0.5 text-xs text-ink-muted">Updating your password signs out all other active sessions.</p>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Current Password</label>
+        <input id="pw-current" type="password" required class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">New Password</label>
+        <input id="pw-new" type="password" required class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Confirm New Password</label>
+        <input id="pw-confirm" type="password" required class="cc-input" />
+      </div>
+    </div>
+    <div class="flex justify-end">
+      <button type="submit" class="cc-btn-secondary text-xs">Update Password</button>
+    </div>
+  </form>
+
+  <!-- Active Sessions -->
+  <div class="cc-card p-6 space-y-3">
+    <h2 class="text-base font-semibold text-ink">Active Sessions</h2>
+    <div id="sessions-list" class="divide-y divide-line text-xs">
+      <p class="py-3 text-ink-faint">Loading sessions...</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var [meRes, langsRes, sessRes] = await Promise.all([
+    CC.api('/api/auth/me'),
+    CC.api('/api/languages'),
+    CC.api('/api/settings/sessions'),
+  ]);
+
+  var u = meRes.user;
+  var langs = langsRes.languages || [];
+  var userLangSlugs = (meRes.languages || []).map(function (l) { return l.slug; });
+
+  document.getElementById('set-name').value = u.full_name || '';
+  document.getElementById('set-bio').value = u.bio || '';
+  document.getElementById('set-color').value = u.avatar_color || '#3b82f6';
+  document.getElementById('set-theme').value = u.theme_preference || 'dark';
+
+  var prefSel = document.getElementById('set-pref-lang');
+  prefSel.innerHTML = langs.map(function (l) {
+    var sel = u.preferred_language && u.preferred_language.slug === l.slug ? ' selected' : '';
+    return '<option value="' + CC.escapeHtml(l.slug) + '"' + sel + '>' + CC.escapeHtml(l.display_name) + '</option>';
+  }).join('');
+
+  document.getElementById('set-extra-langs').innerHTML = langs.map(function (l) {
+    var checked = userLangSlugs.indexOf(l.slug) !== -1 ? ' checked' : '';
+    return '<label class="flex items-center gap-1.5 rounded border border-line px-2.5 py-1.5 bg-canvas cursor-pointer"><input type="checkbox" class="extra-lang-cb accent-blue-500" value="' + CC.escapeHtml(l.slug) + '"' + checked + ' /> ' + CC.escapeHtml(l.name) + '</label>';
+  }).join('');
+
+  var np = u.notification_preferences || {};
+  document.getElementById('np-daily').checked = np.daily_challenge !== false;
+  document.getElementById('np-contests').checked = np.contests !== false;
+  document.getElementById('np-ach').checked = np.achievements !== false;
+  document.getElementById('np-friend').checked = np.friend_activity !== false;
+  document.getElementById('np-ann').checked = np.announcements !== false;
+
+  document.getElementById('settings-profile-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var extra = Array.from(document.querySelectorAll('.extra-lang-cb:checked')).map(function (c) { return c.value; });
+    var theme = document.getElementById('set-theme').value;
+    try {
+      await CC.api('/api/settings', {
+        method: 'PUT',
+        body: {
+          full_name: document.getElementById('set-name').value,
+          bio: document.getElementById('set-bio').value,
+          avatar_color: document.getElementById('set-color').value,
+          preferred_language: prefSel.value,
+          additional_languages: extra,
+          theme_preference: theme,
+          notification_preferences: {
+            daily_challenge: document.getElementById('np-daily').checked,
+            contests: document.getElementById('np-contests').checked,
+            achievements: document.getElementById('np-ach').checked,
+            friend_activity: document.getElementById('np-friend').checked,
+            announcements: document.getElementById('np-ann').checked,
+          },
+        },
+      });
+      CC.applyTheme(theme);
+      CC.toast('Settings saved.', 'success');
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('settings-pw-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      var res = await CC.api('/api/settings/change-password', {
+        method: 'POST',
+        body: {
+          current_password: document.getElementById('pw-current').value,
+          new_password: document.getElementById('pw-new').value,
+          confirm_password: document.getElementById('pw-confirm').value,
+        },
+      });
+      document.getElementById('settings-pw-form').reset();
+      CC.toast(res.message, 'success');
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  async function renderSessions() {
+    var sList = document.getElementById('sessions-list');
+    var rows = sessRes.sessions || [];
+    sList.innerHTML = rows.map(function (s) {
+      return (
+        '<div class="py-2.5 flex items-center justify-between gap-2">' +
+        '<div class="min-w-0">' +
+        '<p class="font-medium text-ink">' + CC.escapeHtml(s.ip_address || 'Local') + (s.is_current ? ' <span class="cc-badge-accent ml-1">Current</span>' : '') + '</p>' +
+        '<p class="text-ink-faint truncate">' + CC.escapeHtml(s.user_agent) + '</p>' +
+        '</div>' +
+        (!s.is_current ? '<button type="button" data-rev="' + s.id + '" class="rev-sess cc-btn-ghost text-rose-400 text-xs">Revoke</button>' : '') +
+        '</div>'
+      );
+    }).join('');
+    sList.querySelectorAll('.rev-sess').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        await CC.api('/api/settings/sessions/' + b.getAttribute('data-rev'), { method: 'DELETE' });
+        sessRes = await CC.api('/api/settings/sessions');
+        renderSessions();
+      });
+    });
+  }
+  renderSessions();
+});
+</script>
+{% endblock %}

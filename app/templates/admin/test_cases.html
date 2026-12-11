@@ -1,0 +1,176 @@
+{% extends "app_shell.html" %}
+{% block title %}Test Case Manager{% endblock %}
+{% block page_heading %}Test Case Manager{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Test Case Manager</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Inspect, add, edit, or verify public and hidden test cases for any problem.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="tcm-problem-select" class="cc-select min-w-[260px]"></select>
+      <button id="tcm-verify-btn" type="button" class="cc-btn-primary text-xs">Verify Reference Solution</button>
+    </div>
+  </div>
+
+  <div id="tcm-verify-banner" class="hidden cc-card p-4 text-xs"></div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Public Cases -->
+    <div class="cc-card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Public Test Cases</h3>
+        <button id="tcm-add-pub" type="button" class="cc-btn-secondary text-xs">+ Add Public</button>
+      </div>
+      <div id="tcm-pub-list" class="space-y-3 text-xs"></div>
+    </div>
+
+    <!-- Hidden Cases -->
+    <div class="cc-card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Hidden Test Cases</h3>
+        <button id="tcm-add-hid" type="button" class="cc-btn-secondary text-xs">+ Add Hidden</button>
+      </div>
+      <div id="tcm-hid-list" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Test Case Modal -->
+<div id="tcm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-md w-full p-5">
+    <h3 id="tcm-modal-title" class="text-sm font-semibold text-ink">Add Test Case</h3>
+    <form id="tcm-form" class="mt-4 space-y-3">
+      <input id="tcm-type" type="hidden" value="public" />
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Input (stdin)</label>
+        <textarea id="tcm-in" rows="3" class="cc-input font-mono text-xs"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Expected Output *</label>
+        <textarea id="tcm-out" rows="3" required class="cc-input font-mono text-xs"></textarea>
+      </div>
+      <div id="tcm-expl-wrap">
+        <label class="block text-xs text-ink-muted mb-1">Explanation (public only)</label>
+        <input id="tcm-expl" type="text" class="cc-input text-xs" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="tcm-cancel" type="button" class="cc-btn-secondary text-xs">Cancel</button>
+        <button type="submit" class="cc-btn-primary text-xs">Save Test Case</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var sel = document.getElementById('tcm-problem-select');
+  var pubList = document.getElementById('tcm-pub-list');
+  var hidList = document.getElementById('tcm-hid-list');
+  var modal = document.getElementById('tcm-modal');
+
+  var pListRes = await CC.api('/api/admin/problems');
+  var probs = pListRes.problems || [];
+  sel.innerHTML = probs.map(function (p) {
+    return '<option value="' + p.id + '">' + CC.escapeHtml(p.title) + ' (' + p.status + ')</option>';
+  }).join('');
+
+  async function loadSelected() {
+    if (!sel.value) return;
+    var res = await CC.api('/api/admin/problems/' + sel.value);
+    var p = res.problem;
+
+    function renderList(container, items, tcType) {
+      if (!items.length) {
+        container.innerHTML = '<p class="text-ink-faint py-4 text-center">No ' + tcType + ' test cases yet.</p>';
+        return;
+      }
+      container.innerHTML = items.map(function (tc, i) {
+        return (
+          '<div class="rounded border border-line bg-canvas p-3 space-y-2">' +
+          '<div class="flex items-center justify-between">' +
+          '<span class="font-medium text-ink">Case #' + (i + 1) + '</span>' +
+          '<button type="button" data-del-type="' + tcType + '" data-del-id="' + tc.id + '" class="tcm-del text-rose-400 hover:underline">Delete</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2 font-mono">' +
+          '<div><span class="text-[10px] text-ink-faint">Input</span><pre class="bg-elevated/40 p-1.5 rounded overflow-x-auto">' + CC.escapeHtml(tc.input_data || '(empty)') + '</pre></div>' +
+          '<div><span class="text-[10px] text-ink-faint">Expected</span><pre class="bg-elevated/40 p-1.5 rounded overflow-x-auto">' + CC.escapeHtml(tc.expected_output) + '</pre></div>' +
+          '</div></div>'
+        );
+      }).join('');
+
+      container.querySelectorAll('.tcm-del').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          var ok = await CC.confirm({ title: 'Delete Test Case', message: 'Remove this test case?', danger: true, confirmLabel: 'Delete' });
+          if (!ok) return;
+          await CC.api('/api/admin/test-cases/' + btn.getAttribute('data-del-type') + '/' + btn.getAttribute('data-del-id'), { method: 'DELETE' });
+          CC.toast('Test case deleted.', 'success');
+          loadSelected();
+        });
+      });
+    }
+
+    renderList(pubList, p.public_test_cases || [], 'public');
+    renderList(hidList, p.hidden_test_cases || [], 'hidden');
+  }
+
+  function openModal(type) {
+    document.getElementById('tcm-type').value = type;
+    document.getElementById('tcm-modal-title').textContent = type === 'hidden' ? 'Add Hidden Test Case' : 'Add Public Test Case';
+    document.getElementById('tcm-expl-wrap').classList.toggle('hidden', type === 'hidden');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  document.getElementById('tcm-add-pub').addEventListener('click', function () { openModal('public'); });
+  document.getElementById('tcm-add-hid').addEventListener('click', function () { openModal('hidden'); });
+  document.getElementById('tcm-cancel').addEventListener('click', function () {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  });
+
+  document.getElementById('tcm-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      await CC.api('/api/admin/problems/' + sel.value + '/test-cases', {
+        method: 'POST',
+        body: {
+          type: document.getElementById('tcm-type').value,
+          input_data: document.getElementById('tcm-in').value,
+          expected_output: document.getElementById('tcm-out').value,
+          explanation: document.getElementById('tcm-expl').value,
+        },
+      });
+      document.getElementById('tcm-form').reset();
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      CC.toast('Test case added.', 'success');
+      loadSelected();
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('tcm-verify-btn').addEventListener('click', async function () {
+    var ban = document.getElementById('tcm-verify-banner');
+    ban.classList.remove('hidden');
+    ban.textContent = 'Running reference solution against all public and hidden test cases...';
+    try {
+      var res = await CC.api('/api/admin/problems/' + sel.value + '/test-reference', { method: 'POST', body: {} });
+      var ev = res.evaluation;
+      ban.innerHTML = CC.statusBadge(ev.status) + ' <span class="ml-2 font-mono">' + ev.passed_test_cases + ' / ' + ev.total_test_cases + ' test cases passed (' + ev.execution_time_ms + 'ms)</span>' +
+        (ev.error_message ? ' <span class="ml-2 text-rose-400">' + CC.escapeHtml(ev.error_message) + '</span>' : '');
+    } catch (err) {
+      ban.innerHTML = '<span class="text-rose-400">' + CC.escapeHtml(err.message) + '</span>';
+    }
+  });
+
+  sel.addEventListener('change', loadSelected);
+  loadSelected();
+});
+</script>
+{% endblock %}

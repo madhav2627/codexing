@@ -1,0 +1,19 @@
+{
+  "name": "codexing-frontend-assets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frontend build tooling and bundled editor/chart assets for Codexing",
+  "scripts": {
+    "build:css": "npx tailwindcss -i ./app/static/src/input.css -o ./app/static/css/app.css --minify",
+    "watch:css": "npx tailwindcss -i ./app/static/src/input.css -o ./app/static/css/app.css --watch",
+    "copy:vendor": "node scripts/copy-vendor.js",
+    "build": "npm run copy:vendor && npm run build:css"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.7",
+    "monaco-editor": "^0.52.2"
+  }
+}

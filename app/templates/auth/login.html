@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block body %}
+<div class="relative min-h-screen flex flex-col justify-center items-center px-4 py-10 bg-canvas overflow-hidden">
+  <div class="pointer-events-none absolute inset-0 cc-grid-bg opacity-60"></div>
+  <div class="relative w-full max-w-sm cc-animate-in">
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-white font-mono text-xs font-bold shadow-sm">&lt;/&gt;</span>
+        <div>
+          <p class="text-sm font-semibold text-ink">Codexing</p>
+          <p class="text-xs text-ink-faint">Private Coding &amp; Learning Platform</p>
+        </div>
+      </div>
+      <button id="auth-theme-toggle" type="button" class="cc-btn-ghost p-2" title="Toggle theme">
+        <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+        <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+
+    <div class="cc-card cc-spotlight p-6">
+      <h1 class="text-lg font-semibold text-ink">Sign in to your account</h1>
+      <p class="mt-1 text-xs text-ink-muted">Continue learning, solving challenges, and competing.</p>
+
+      <div id="login-error" class="hidden mt-4 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400"></div>
+
+      <form id="login-form" class="mt-5 space-y-4">
+        <div>
+          <label for="email" class="block text-xs font-medium text-ink-muted mb-1.5">Email address</label>
+          <input id="email" name="email" type="email" required autocomplete="email" class="cc-input" placeholder="you@example.com" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="password" class="block text-xs font-medium text-ink-muted">Password</label>
+            <a href="/forgot-password" class="text-xs text-accent hover:underline">Forgot password?</a>
+          </div>
+          <input id="password" name="password" type="password" required autocomplete="current-password" class="cc-input" placeholder="••••••••" />
+        </div>
+        <button id="login-submit" type="submit" class="cc-btn-primary w-full">Sign in</button>
+      </form>
+    </div>
+
+    <p class="mt-5 text-center text-xs text-ink-muted">
+      New to Codexing?
+      <a href="/register" class="text-accent font-medium hover:underline">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var themeBtn = document.getElementById('auth-theme-toggle');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      CC.applyTheme(next);
+    });
+  }
+
+  var form = document.getElementById('login-form');
+  var errBox = document.getElementById('login-error');
+  var btn = document.getElementById('login-submit');
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    errBox.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Signing in...';
+    try {
+      var res = await CC.api('/api/auth/login', {
+        method: 'POST',
+        body: {
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+        },
+      });
+      var params = new URLSearchParams(window.location.search);
+      var nextUrl = params.get('next');
+      if (res.next_route && res.next_route !== '/dashboard') {
+        window.location.href = res.next_route;
+      } else {
+        window.location.href = (nextUrl && nextUrl.startsWith('/')) ? nextUrl : (res.next_route || '/dashboard');
+      }
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+    }
+  });
+});
+</script>
+{% endblock %}

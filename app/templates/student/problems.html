@@ -1,0 +1,132 @@
+{% extends "app_shell.html" %}
+{% block title %}Problems{% endblock %}
+{% block page_heading %}Problems{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Coding Problems</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Filter by topic, difficulty, or completion status and test solutions against hidden test cases.</p>
+    </div>
+    <a href="/daily-challenge" class="cc-btn-secondary text-xs self-start">View Daily Challenge</a>
+  </div>
+
+  <!-- Filters Toolbar -->
+  <div class="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+    <input id="f-search" type="search" class="cc-input lg:col-span-2" placeholder="Search title, category, or tag..." />
+    <select id="f-category" class="cc-select"><option value="">All Topics</option></select>
+    <select id="f-difficulty" class="cc-select">
+      <option value="">All Difficulties</option>
+      <option value="easy">Easy (10 XP)</option>
+      <option value="medium">Medium (20 XP)</option>
+      <option value="hard">Hard (30 XP)</option>
+    </select>
+    <select id="f-status" class="cc-select">
+      <option value="all">All Status</option>
+      <option value="solved">Solved</option>
+      <option value="unsolved">Unsolved</option>
+    </select>
+    <select id="f-sort" class="cc-select">
+      <option value="default">Sort: Default</option>
+      <option value="difficulty_asc">Difficulty (Easy &rarr; Hard)</option>
+      <option value="difficulty_desc">Difficulty (Hard &rarr; Easy)</option>
+      <option value="newest">Newest</option>
+      <option value="xp_desc">Highest XP</option>
+    </select>
+  </div>
+
+  <!-- Clean Table -->
+  <div class="cc-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-line bg-elevated/50 text-xs font-medium text-ink-muted">
+            <th class="py-3 px-4 w-12">Status</th>
+            <th class="py-3 px-4">Title</th>
+            <th class="py-3 px-4 hidden md:table-cell">Topic</th>
+            <th class="py-3 px-4 w-28">Difficulty</th>
+            <th class="py-3 px-4 w-24 text-right">Reward</th>
+            <th class="py-3 px-4 w-24 text-right hidden sm:table-cell">Acceptance</th>
+          </tr>
+        </thead>
+        <tbody id="problems-tbody" class="divide-y divide-line">
+          <tr><td colspan="6" class="py-8 text-center text-ink-faint text-xs">Loading problems...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var catSel = document.getElementById('f-category');
+  var diffSel = document.getElementById('f-difficulty');
+  var statusSel = document.getElementById('f-status');
+  var sortSel = document.getElementById('f-sort');
+  var searchInp = document.getElementById('f-search');
+  var tbody = document.getElementById('problems-tbody');
+
+  try {
+    var catsRes = await CC.api('/api/problems/categories');
+    (catsRes.categories || []).forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.slug;
+      opt.textContent = c.name;
+      catSel.appendChild(opt);
+    });
+  } catch (e) {}
+
+  async function loadProblems() {
+    var qs = new URLSearchParams({
+      search: searchInp.value.trim(),
+      category: catSel.value,
+      difficulty: diffSel.value,
+      status: statusSel.value,
+      sort: sortSel.value,
+    });
+    var res = await CC.api('/api/problems?' + qs.toString());
+    var rows = res.problems || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-xs text-ink-faint">No problems match your filters.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(function (p) {
+      var statusIcon = p.solve_status === 'solved'
+        ? '<span title="Solved" class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></span>'
+        : (p.solve_status === 'attempted'
+          ? '<span title="Attempted" class="inline-block h-2 w-2 rounded-full bg-amber-500 ml-1.5"></span>'
+          : '<span title="Unsolved" class="inline-block h-2 w-2 rounded-full bg-subtle ml-1.5"></span>');
+
+      return (
+        '<tr class="hover:bg-elevated/40 transition-colors">' +
+        '<td class="py-3 px-4">' + statusIcon + '</td>' +
+        '<td class="py-3 px-4">' +
+        '<a href="/problems/' + CC.escapeHtml(p.slug) + '" class="font-medium text-ink hover:text-accent transition-colors">' + CC.escapeHtml(p.title) + '</a>' +
+        '<div class="md:hidden text-xs text-ink-faint mt-0.5">' + CC.escapeHtml(p.category ? p.category.name : '') + '</div>' +
+        '</td>' +
+        '<td class="py-3 px-4 hidden md:table-cell text-xs text-ink-muted">' + CC.escapeHtml(p.category ? p.category.name : '') + '</td>' +
+        '<td class="py-3 px-4">' + CC.difficultyBadge(p.difficulty) + '</td>' +
+        '<td class="py-3 px-4 text-right text-xs font-medium text-ink-muted tabular-nums">' + p.xp_reward + ' XP</td>' +
+        '<td class="py-3 px-4 text-right text-xs text-ink-faint hidden sm:table-cell tabular-nums">' + (p.acceptance_rate !== null ? p.acceptance_rate + '%' : '—') + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  var timer = null;
+  searchInp.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(loadProblems, 200);
+  });
+  [catSel, diffSel, statusSel, sortSel].forEach(function (el) {
+    el.addEventListener('change', loadProblems);
+  });
+
+  loadProblems().catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

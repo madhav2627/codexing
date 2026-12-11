@@ -1,0 +1,114 @@
+{% extends "app_shell.html" %}
+{% block title %}Leaderboard{% endblock %}
+{% block page_heading %}Leaderboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Leaderboard</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Rankings computed directly from verified XP transactions and accepted solutions.</p>
+    </div>
+    <div id="my-rank-pill" class="cc-card px-4 py-2.5 flex items-center gap-4 text-xs">
+      <span class="text-ink-faint">Your Rank: <strong id="my-rank-val" class="text-ink font-mono">—</strong></span>
+      <span class="text-ink-faint">XP: <strong id="my-xp-val" class="text-ink tabular-nums">—</strong></span>
+    </div>
+  </div>
+
+  <!-- Filter & Search -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="inline-flex rounded-md border border-line bg-surface p-1 gap-1 self-start">
+      <button type="button" data-period="daily" class="period-btn rounded px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink">Daily</button>
+      <button type="button" data-period="weekly" class="period-btn rounded px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink">Weekly</button>
+      <button type="button" data-period="monthly" class="period-btn rounded px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink">Monthly</button>
+      <button type="button" data-period="all" class="period-btn rounded px-3 py-1.5 text-xs font-medium bg-elevated text-ink">All-Time</button>
+    </div>
+    <input id="lb-search" type="search" class="cc-input sm:w-64" placeholder="Search member..." />
+  </div>
+
+  <div class="cc-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-line bg-elevated/50 text-xs font-medium text-ink-muted">
+            <th class="py-3 px-4 w-16">Rank</th>
+            <th class="py-3 px-4">Student</th>
+            <th class="py-3 px-4 hidden md:table-cell">Language</th>
+            <th class="py-3 px-4 text-right">Solved</th>
+            <th class="py-3 px-4 text-right">Streak</th>
+            <th class="py-3 px-4 text-right">XP</th>
+          </tr>
+        </thead>
+        <tbody id="lb-tbody" class="divide-y divide-line">
+          <tr><td colspan="6" class="py-8 text-center text-xs text-ink-faint">Loading leaderboard...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var period = 'all';
+  var searchInp = document.getElementById('lb-search');
+  var tbody = document.getElementById('lb-tbody');
+
+  async function load() {
+    var qs = new URLSearchParams({ period: period, search: searchInp.value.trim() });
+    var res = await CC.api('/api/leaderboard?' + qs.toString());
+
+    if (res.my_rank) {
+      document.getElementById('my-rank-val').textContent = '#' + res.my_rank.rank;
+      document.getElementById('my-xp-val').textContent = res.my_rank.xp + ' XP';
+    }
+
+    var rows = res.rows || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-xs text-ink-faint">No matching members found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(function (r) {
+      return (
+        '<tr class="hover:bg-elevated/40 transition-colors">' +
+        '<td class="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">#' + r.rank + '</td>' +
+        '<td class="py-3 px-4">' +
+        '<a href="/users/' + r.user_id + '" class="flex items-center gap-2.5">' +
+        '<span class="h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0" style="background:' + CC.escapeHtml(r.avatar_color) + '">' + CC.escapeHtml(r.initials) + '</span>' +
+        '<span class="font-medium text-ink hover:text-accent">' + CC.escapeHtml(r.full_name) + '</span>' +
+        (r.is_demo ? '<span class="cc-badge-neutral text-[10px]">Demo</span>' : '') +
+        '</a></td>' +
+        '<td class="py-3 px-4 hidden md:table-cell text-xs text-ink-muted">' + CC.escapeHtml(r.preferred_language) + '</td>' +
+        '<td class="py-3 px-4 text-right text-xs text-ink-muted tabular-nums">' + r.problems_solved + '</td>' +
+        '<td class="py-3 px-4 text-right text-xs text-ink-muted tabular-nums">' + r.current_streak + 'd</td>' +
+        '<td class="py-3 px-4 text-right text-xs font-semibold text-ink tabular-nums">' + r.xp + ' XP</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  document.querySelectorAll('.period-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      period = btn.getAttribute('data-period');
+      document.querySelectorAll('.period-btn').forEach(function (b) {
+        var active = b === btn;
+        b.classList.toggle('bg-elevated', active);
+        b.classList.toggle('text-ink', active);
+        b.classList.toggle('text-ink-muted', !active);
+      });
+      load();
+    });
+  });
+
+  var t = null;
+  searchInp.addEventListener('input', function () {
+    clearTimeout(t);
+    t = setTimeout(load, 200);
+  });
+
+  load().catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

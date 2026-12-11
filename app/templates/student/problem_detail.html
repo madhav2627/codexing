@@ -1,0 +1,543 @@
+{% extends "app_shell.html" %}
+{% block title %}Solve Problem{% endblock %}
+{% block page_heading %}Problem Workspace{% endblock %}
+{% block main_class %}flex-1 p-3 sm:p-4 max-w-[1600px] w-full mx-auto{% endblock %}
+
+{% block content %}
+<div id="workspace-root" class="flex flex-col lg:grid lg:grid-cols-12 gap-4 lg:h-[calc(100vh-5.5rem)]">
+  <!-- Left Pane: Problem Description / Submissions / Discussions -->
+  <div class="lg:col-span-5 cc-card flex flex-col overflow-hidden lg:h-full">
+    <div class="flex items-center justify-between px-3 border-b border-line bg-elevated/40 shrink-0">
+      <div class="flex items-center gap-1">
+        <button type="button" data-left-tab="desc" class="left-tab px-3 py-2.5 text-xs font-medium border-b-2 border-accent text-ink">Description</button>
+        <button type="button" data-left-tab="subs" class="left-tab px-3 py-2.5 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink">Submissions</button>
+        <button type="button" data-left-tab="disc" class="left-tab px-3 py-2.5 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink">Discussion</button>
+      </div>
+      <a href="/problems" class="text-xs text-ink-faint hover:text-ink px-2">All Problems</a>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5">
+      <!-- Tab: Description -->
+      <div id="tab-desc" class="space-y-5">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span id="prob-diff"></span>
+            <span id="prob-xp" class="cc-badge-accent tabular-nums"></span>
+            <span id="prob-cat" class="cc-badge-neutral"></span>
+            <span id="prob-solved-badge" class="hidden cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Solved</span>
+          </div>
+          <h2 id="prob-title" class="text-lg font-semibold text-ink">Loading...</h2>
+          <div id="contest-banner" class="hidden mt-2 rounded-md border border-accent/30 bg-accent-subtle px-3 py-2 text-xs text-accent font-medium"></div>
+        </div>
+
+        <div id="prob-case-study-wrap" class="hidden rounded-md border border-line bg-elevated/40 p-3.5">
+          <p class="text-[11px] font-medium uppercase tracking-wider text-ink-faint">Real-World Case Study</p>
+          <p id="prob-case-study" class="mt-1 text-xs leading-relaxed text-ink-muted"></p>
+        </div>
+
+        <div id="prob-description" class="text-sm leading-relaxed text-ink whitespace-pre-line"></div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <h3 class="font-semibold text-ink mb-1">Input Format</h3>
+            <p id="prob-input-fmt" class="text-ink-muted whitespace-pre-line"></p>
+          </div>
+          <div>
+            <h3 class="font-semibold text-ink mb-1">Output Format</h3>
+            <p id="prob-output-fmt" class="text-ink-muted whitespace-pre-line"></p>
+          </div>
+          <div>
+            <h3 class="font-semibold text-ink mb-1">Constraints</h3>
+            <pre id="prob-constraints" class="font-mono text-xs text-ink-muted bg-canvas border border-line rounded p-2.5 overflow-x-auto"></pre>
+          </div>
+        </div>
+
+        <!-- Sample I/O & Public Test Cases -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-semibold text-ink">Examples</h3>
+          <div id="prob-samples" class="space-y-3"></div>
+        </div>
+
+        <!-- Hints -->
+        <div id="prob-hints-wrap" class="hidden space-y-2">
+          <h3 class="text-xs font-semibold text-ink">Hints</h3>
+          <div id="prob-hints" class="space-y-2"></div>
+        </div>
+
+        <!-- Related Topics -->
+        <div id="prob-tags-wrap" class="hidden pt-2 border-t border-line">
+          <p class="text-[11px] text-ink-faint mb-1.5">Related Topics</p>
+          <div id="prob-tags" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Submissions -->
+      <div id="tab-subs" class="hidden space-y-3">
+        <div id="subs-list" class="space-y-2 text-xs text-ink-muted">Loading submission history...</div>
+      </div>
+
+      <!-- Tab: Discussion -->
+      <div id="tab-disc" class="hidden space-y-4">
+        <form id="prob-disc-form" class="space-y-2.5 pb-4 border-b border-line">
+          <input id="disc-title" type="text" required class="cc-input text-xs" placeholder="Ask a question or share an approach (no spoilers/solutions)..." />
+          <textarea id="disc-body" rows="2" required class="cc-input text-xs" placeholder="Describe your thought process or question..."></textarea>
+          <button type="submit" class="cc-btn-secondary text-xs">Post Discussion</button>
+        </form>
+        <div id="prob-disc-list" class="space-y-3 text-xs">Loading discussions...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Pane: Monaco Editor + Run/Submit Console -->
+  <div id="editor-pane" class="lg:col-span-7 flex flex-col gap-3 lg:h-full">
+    <div class="cc-card flex-1 flex flex-col overflow-hidden min-h-[340px]">
+      <!-- Editor Toolbar -->
+      <div class="px-3.5 py-2 border-b border-line bg-elevated/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <select id="prob-lang-select" class="cc-select py-1 px-2.5 text-xs"></select>
+          <span id="prob-limits" class="hidden sm:inline text-[11px] text-ink-faint font-mono"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="prob-reset-btn" type="button" class="cc-btn-ghost text-xs">Reset</button>
+          <button id="prob-fullscreen-btn" type="button" class="cc-btn-ghost text-xs">Fullscreen</button>
+        </div>
+      </div>
+
+      <!-- Monaco Mount -->
+      <div id="prob-monaco" class="flex-1 min-h-[240px]"></div>
+
+      <!-- Bottom Actions Bar -->
+      <div class="px-3.5 py-2.5 border-t border-line bg-elevated/40 flex items-center justify-between gap-2 shrink-0">
+        <span id="exec-engine-label" class="text-[11px] text-ink-faint"></span>
+        <div class="flex items-center gap-2">
+          <button id="prob-run-btn" type="button" class="cc-btn-secondary text-xs">Run Code</button>
+          <button id="prob-submit-btn" type="button" class="cc-btn-primary text-xs">Submit Solution</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Console Panel: Testcases & Result -->
+    <div class="cc-card h-64 flex flex-col overflow-hidden shrink-0">
+      <div class="px-3 border-b border-line bg-elevated/40 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-1">
+          <button type="button" data-console-tab="cases" class="console-tab px-3 py-2 text-xs font-medium border-b-2 border-accent text-ink">Testcases</button>
+          <button type="button" data-console-tab="result" class="console-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink">Output &amp; Verdict</button>
+        </div>
+        <label class="flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer pr-1">
+          <input id="use-custom-input" type="checkbox" class="accent-blue-500" />
+          <span>Custom Input</span>
+        </label>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3.5 text-xs">
+        <div id="console-cases" class="space-y-3">
+          <div id="public-cases-tabs" class="flex flex-wrap gap-1.5"></div>
+          <div id="public-case-viewer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <p class="text-[11px] text-ink-faint mb-1">Input</p>
+              <pre id="tc-input-box" class="rounded bg-canvas border border-line p-2 font-mono text-ink whitespace-pre-wrap"></pre>
+            </div>
+            <div>
+              <p class="text-[11px] text-ink-faint mb-1">Expected Output</p>
+              <pre id="tc-expected-box" class="rounded bg-canvas border border-line p-2 font-mono text-ink whitespace-pre-wrap"></pre>
+            </div>
+          </div>
+          <div id="custom-input-wrap" class="hidden">
+            <label for="custom-stdin" class="block text-[11px] text-ink-faint mb-1">Custom Standard Input (stdin)</label>
+            <textarea id="custom-stdin" rows="4" class="cc-input font-mono text-xs" placeholder="Enter custom input lines..."></textarea>
+          </div>
+        </div>
+
+        <div id="console-result" class="hidden space-y-3">
+          <p class="text-ink-faint">Click "Run Code" or "Submit Solution" to see execution results.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monaco-helper.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var slug = {{ problem_slug | tojson }};
+  var params = new URLSearchParams(window.location.search);
+  var contestSlug = params.get('contest');
+
+  var problemData = null;
+  var editor = null;
+  var monacoRef = null;
+  var activePublicIdx = 0;
+
+  // Left tab switching
+  document.querySelectorAll('.left-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = btn.getAttribute('data-left-tab');
+      document.querySelectorAll('.left-tab').forEach(function (b) {
+        b.classList.remove('border-accent', 'text-ink');
+        b.classList.add('border-transparent', 'text-ink-muted');
+      });
+      btn.classList.add('border-accent', 'text-ink');
+      btn.classList.remove('border-transparent', 'text-ink-muted');
+      ['desc', 'subs', 'disc'].forEach(function (k) {
+        document.getElementById('tab-' + k).classList.toggle('hidden', k !== target);
+      });
+      if (target === 'disc') loadDiscussions();
+    });
+  });
+
+  // Console tab switching
+  function showConsoleTab(name) {
+    document.querySelectorAll('.console-tab').forEach(function (b) {
+      var active = b.getAttribute('data-console-tab') === name;
+      b.classList.toggle('border-accent', active);
+      b.classList.toggle('text-ink', active);
+      b.classList.toggle('border-transparent', !active);
+      b.classList.toggle('text-ink-muted', !active);
+    });
+    document.getElementById('console-cases').classList.toggle('hidden', name !== 'cases');
+    document.getElementById('console-result').classList.toggle('hidden', name !== 'result');
+  }
+  document.querySelectorAll('.console-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { showConsoleTab(btn.getAttribute('data-console-tab')); });
+  });
+
+  document.getElementById('use-custom-input').addEventListener('change', function (e) {
+    document.getElementById('custom-input-wrap').classList.toggle('hidden', !e.target.checked);
+    document.getElementById('public-case-viewer').classList.toggle('hidden', e.target.checked);
+    document.getElementById('public-cases-tabs').classList.toggle('hidden', e.target.checked);
+  });
+
+  function renderSubmissions(subs) {
+    var el = document.getElementById('subs-list');
+    if (!subs || !subs.length) {
+      el.innerHTML = '<p class="text-ink-faint py-4 text-center">No submissions yet.</p>';
+      return;
+    }
+    el.innerHTML = subs.map(function (s, idx) {
+      return (
+        '<div class="rounded-md border border-line bg-canvas p-3 flex items-center justify-between gap-2">' +
+        '<div>' +
+        '<div class="flex items-center gap-2">' + CC.statusBadge(s.status) +
+        '<span class="font-mono text-[11px] text-ink-muted">' + s.passed_test_cases + '/' + s.total_test_cases + ' tests</span></div>' +
+        '<p class="mt-1 text-[11px] text-ink-faint">' + CC.formatDate(s.created_at) + ' · ' + s.execution_time_ms + 'ms</p>' +
+        '</div>' +
+        '<button type="button" data-sub-idx="' + idx + '" class="load-sub-btn cc-btn-ghost text-xs">Load Code</button>' +
+        '</div>'
+      );
+    }).join('');
+    el.querySelectorAll('.load-sub-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var sub = subs[parseInt(btn.getAttribute('data-sub-idx'), 10)];
+        if (sub && sub.code && editor) {
+          editor.setValue(sub.code);
+          CC.toast('Loaded submitted code into editor.', 'info');
+        }
+      });
+    });
+  }
+
+  async function loadDiscussions() {
+    var listEl = document.getElementById('prob-disc-list');
+    try {
+      var dRes = await CC.api('/api/community/discussions?problem_slug=' + encodeURIComponent(slug));
+      var rows = dRes.discussions || [];
+      if (!rows.length) {
+        listEl.innerHTML = '<p class="text-ink-faint py-4 text-center">No discussions for this problem yet.</p>';
+        return;
+      }
+      listEl.innerHTML = rows.map(function (d) {
+        return (
+          '<a href="/community#disc-' + d.id + '" class="block rounded-md border border-line bg-canvas p-3 hover:border-line-strong">' +
+          '<p class="font-medium text-ink">' + CC.escapeHtml(d.title) + '</p>' +
+          '<p class="mt-1 text-ink-muted line-clamp-2">' + CC.escapeHtml(d.body) + '</p>' +
+          '<p class="mt-1.5 text-[11px] text-ink-faint">' + CC.escapeHtml(d.author ? d.author.full_name : '') + ' · ' + d.comment_count + ' comments</p>' +
+          '</a>'
+        );
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '<p class="text-rose-400">Failed to load discussions.</p>';
+    }
+  }
+
+  document.getElementById('prob-disc-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      await CC.api('/api/community/discussions', {
+        method: 'POST',
+        body: {
+          title: document.getElementById('disc-title').value,
+          body: document.getElementById('disc-body').value,
+          category: 'problem_help',
+          problem_slug: slug,
+        },
+      });
+      document.getElementById('disc-title').value = '';
+      document.getElementById('disc-body').value = '';
+      CC.toast('Discussion posted.', 'success');
+      loadDiscussions();
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  try {
+    var [probRes, langsRes] = await Promise.all([
+      CC.api('/api/problems/' + encodeURIComponent(slug)),
+      CC.api('/api/languages'),
+    ]);
+    problemData = probRes.problem;
+
+    document.getElementById('prob-title').textContent = problemData.title;
+    document.getElementById('prob-diff').innerHTML = CC.difficultyBadge(problemData.difficulty);
+    document.getElementById('prob-xp').textContent = problemData.xp_reward + ' XP';
+    document.getElementById('prob-cat').textContent = problemData.category ? problemData.category.name : '';
+    if (problemData.is_solved) document.getElementById('prob-solved-badge').classList.remove('hidden');
+
+    if (contestSlug) {
+      var cb = document.getElementById('contest-banner');
+      cb.textContent = 'Contest Mode Active: Submitting directly to contest "' + contestSlug + '"';
+      cb.classList.remove('hidden');
+    }
+
+    if (problemData.case_study) {
+      document.getElementById('prob-case-study').textContent = problemData.case_study;
+      document.getElementById('prob-case-study-wrap').classList.remove('hidden');
+    }
+    document.getElementById('prob-description').textContent = problemData.description;
+    document.getElementById('prob-input-fmt').textContent = problemData.input_format || 'Standard input';
+    document.getElementById('prob-output-fmt').textContent = problemData.output_format || 'Standard output';
+    document.getElementById('prob-constraints').textContent = problemData.constraints || 'Standard time and memory constraints';
+    document.getElementById('prob-limits').textContent = problemData.time_limit + 's · ' + Math.round(problemData.memory_limit_kb / 1024) + 'MB';
+
+    // Samples
+    var samples = problemData.public_test_cases || [];
+    document.getElementById('prob-samples').innerHTML = samples.map(function (tc, i) {
+      return (
+        '<div class="rounded-md border border-line bg-canvas p-3 space-y-2 text-xs">' +
+        '<p class="font-medium text-ink-muted">Sample #' + (i + 1) + '</p>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+        '<div><span class="text-[11px] text-ink-faint">Input</span><pre class="mt-0.5 font-mono text-ink bg-elevated/50 p-2 rounded overflow-x-auto">' + CC.escapeHtml(tc.input_data) + '</pre></div>' +
+        '<div><span class="text-[11px] text-ink-faint">Output</span><pre class="mt-0.5 font-mono text-ink bg-elevated/50 p-2 rounded overflow-x-auto">' + CC.escapeHtml(tc.expected_output) + '</pre></div>' +
+        '</div>' +
+        (tc.explanation ? '<p class="text-ink-muted">' + CC.escapeHtml(tc.explanation) + '</p>' : '') +
+        '</div>'
+      );
+    }).join('');
+
+    // Hints
+    if (problemData.hints && problemData.hints.length) {
+      document.getElementById('prob-hints-wrap').classList.remove('hidden');
+      document.getElementById('prob-hints').innerHTML = problemData.hints.map(function (h, i) {
+        return '<details class="rounded-md border border-line bg-canvas px-3 py-2 text-xs"><summary class="cursor-pointer font-medium text-ink-muted">Hint ' + (i + 1) + '</summary><p class="mt-2 text-ink">' + CC.escapeHtml(h) + '</p></details>';
+      }).join('');
+    }
+
+    // Tags
+    if (problemData.tags && problemData.tags.length) {
+      document.getElementById('prob-tags-wrap').classList.remove('hidden');
+      document.getElementById('prob-tags').innerHTML = problemData.tags.map(function (t) {
+        return '<span class="cc-badge-neutral">' + CC.escapeHtml(t) + '</span>';
+      }).join('');
+    }
+
+    // Public case tabs in console
+    function selectPublicCase(idx) {
+      activePublicIdx = idx;
+      var tc = samples[idx];
+      if (!tc) return;
+      document.getElementById('tc-input-box').textContent = tc.input_data || '(empty)';
+      document.getElementById('tc-expected-box').textContent = tc.expected_output || '';
+      document.querySelectorAll('.pub-case-pill').forEach(function (p, i) {
+        p.className = 'pub-case-pill rounded px-2.5 py-1 text-xs border ' +
+          (i === idx ? 'border-accent bg-accent-subtle text-accent font-medium' : 'border-line bg-canvas text-ink-muted');
+      });
+    }
+    document.getElementById('public-cases-tabs').innerHTML = samples.map(function (_, i) {
+      return '<button type="button" class="pub-case-pill" data-idx="' + i + '">Case ' + (i + 1) + '</button>';
+    }).join('');
+    document.querySelectorAll('.pub-case-pill').forEach(function (b) {
+      b.addEventListener('click', function () { selectPublicCase(parseInt(b.getAttribute('data-idx'), 10)); });
+    });
+    if (samples.length) selectPublicCase(0);
+
+    // Language selector
+    var langSel = document.getElementById('prob-lang-select');
+    var langs = langsRes.languages || [];
+    var defaultSlug = problemData.language ? problemData.language.slug : 'python';
+    langSel.innerHTML = langs.map(function (l) {
+      return '<option value="' + CC.escapeHtml(l.slug) + '"' + (l.slug === defaultSlug ? ' selected' : '') + '>' + CC.escapeHtml(l.display_name) + '</option>';
+    }).join('');
+
+    var draftKey = 'cc_draft_' + slug + '_' + langSel.value;
+    var savedDraft = localStorage.getItem(draftKey);
+    var created = await CCMonaco.create(document.getElementById('prob-monaco'), {
+      value: savedDraft || problemData.starter_code || '',
+      language: problemData.language ? problemData.language.monaco_language : 'python',
+    });
+    editor = created.editor;
+    monacoRef = created.monaco;
+
+    editor.onDidChangeModelContent(function () {
+      localStorage.setItem('cc_draft_' + slug + '_' + langSel.value, editor.getValue());
+    });
+
+    langSel.addEventListener('change', function () {
+      var found = langs.find(function (l) { return l.slug === langSel.value; });
+      if (found && monacoRef && editor) {
+        monacoRef.editor.setModelLanguage(editor.getModel(), found.monaco_language);
+        var d = localStorage.getItem('cc_draft_' + slug + '_' + found.slug);
+        editor.setValue(d || (found.slug === defaultSlug ? problemData.starter_code : found.starter_template));
+      }
+    });
+
+    document.getElementById('prob-reset-btn').addEventListener('click', function () {
+      if (editor) editor.setValue(problemData.starter_code || '');
+    });
+
+    document.getElementById('prob-fullscreen-btn').addEventListener('click', function () {
+      var pane = document.getElementById('editor-pane');
+      pane.classList.toggle('fixed');
+      pane.classList.toggle('inset-0');
+      pane.classList.toggle('z-40');
+      pane.classList.toggle('bg-canvas');
+      pane.classList.toggle('p-4');
+    });
+
+    renderSubmissions(problemData.submissions || []);
+
+    // Run Code
+    document.getElementById('prob-run-btn').addEventListener('click', async function () {
+      var btn = this;
+      btn.disabled = true;
+      showConsoleTab('result');
+      var resBox = document.getElementById('console-result');
+      resBox.innerHTML = '<p class="text-ink-muted">Executing against sample tests...</p>';
+      try {
+        var useCustom = document.getElementById('use-custom-input').checked;
+        var runRes = await CC.api('/api/problems/' + encodeURIComponent(slug) + '/run', {
+          method: 'POST',
+          body: {
+            language: langSel.value,
+            code: editor.getValue(),
+            use_custom_input: useCustom,
+            custom_input: document.getElementById('custom-stdin').value,
+          },
+        });
+        document.getElementById('exec-engine-label').textContent = 'Engine: ' + (runRes.execution_engine || '');
+
+        if (runRes.mode === 'custom') {
+          resBox.innerHTML =
+            '<div class="flex items-center gap-2">' + CC.statusBadge(runRes.status) +
+            '<span class="text-ink-faint">' + runRes.time_ms + 'ms</span></div>' +
+            (runRes.error_detail ? '<pre class="mt-2 rounded bg-rose-500/10 border border-rose-500/30 p-2.5 font-mono text-rose-400 whitespace-pre-wrap">' + CC.escapeHtml(runRes.error_detail) + '</pre>' : '') +
+            '<div class="mt-2"><p class="text-[11px] text-ink-faint mb-1">Program Output</p><pre class="rounded bg-canvas border border-line p-2.5 font-mono text-ink whitespace-pre-wrap">' + CC.escapeHtml(runRes.stdout || '(empty)') + '</pre></div>';
+        } else {
+          renderEvalCases(resBox, runRes);
+        }
+      } catch (err) {
+        resBox.innerHTML = '<p class="text-rose-400">' + CC.escapeHtml(err.message) + '</p>';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Submit Solution
+    document.getElementById('prob-submit-btn').addEventListener('click', async function () {
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Grading...';
+      showConsoleTab('result');
+      var resBox = document.getElementById('console-result');
+      resBox.innerHTML = '<p class="text-ink-muted">Evaluating all public and hidden test cases...</p>';
+      try {
+        var endpoint = contestSlug
+          ? ('/api/contests/' + encodeURIComponent(contestSlug) + '/submit')
+          : ('/api/problems/' + encodeURIComponent(slug) + '/submit');
+        var bodyPayload = contestSlug
+          ? { problem_slug: slug, language: langSel.value, code: editor.getValue() }
+          : { language: langSel.value, code: editor.getValue() };
+
+        var subRes = await CC.api(endpoint, { method: 'POST', body: bodyPayload });
+        var sub = subRes.submission;
+        document.getElementById('exec-engine-label').textContent = 'Engine: ' + (sub.execution_engine || '');
+
+        renderEvalCases(resBox, sub, subRes);
+
+        if (sub.status === 'accepted') {
+          document.getElementById('prob-solved-badge').classList.remove('hidden');
+          var msg = 'Accepted!';
+          if (subRes.xp_awarded > 0) msg += ' +' + subRes.xp_awarded + ' XP';
+          if (subRes.daily_bonus_awarded > 0) msg += ' (+' + subRes.daily_bonus_awarded + ' Daily Bonus)';
+          if (subRes.contest_score_awarded > 0) msg += ' (+' + subRes.contest_score_awarded + ' Contest Points)';
+          CC.toast(msg, 'success');
+          (subRes.newly_unlocked_achievements || []).forEach(function (a) {
+            CC.toast('Achievement Unlocked: ' + a.title, 'success');
+          });
+        } else {
+          CC.toast('Submission: ' + sub.status.replace(/_/g, ' '), 'error');
+        }
+
+        // Refresh submissions tab
+        var refreshed = await CC.api('/api/problems/' + encodeURIComponent(slug) + '/submissions');
+        renderSubmissions(refreshed.submissions || []);
+      } catch (err) {
+        resBox.innerHTML = '<p class="text-rose-400">' + CC.escapeHtml(err.message) + '</p>';
+        CC.toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Solution';
+      }
+    });
+
+    function renderEvalCases(container, evalObj, extra) {
+      var cases = evalObj.test_results || [];
+      var hdr =
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-2">' + CC.statusBadge(evalObj.status) +
+        '<span class="font-mono text-ink-muted">' + evalObj.passed_test_cases + ' / ' + evalObj.total_test_cases + ' test cases passed</span></div>' +
+        '<span class="font-mono text-ink-faint">' + (evalObj.execution_time_ms || 0) + 'ms</span>' +
+        '</div>';
+
+      var xpNote = '';
+      if (extra && (extra.xp_awarded > 0 || extra.daily_bonus_awarded > 0)) {
+        xpNote = '<div class="rounded border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-400 font-medium">Earned +' +
+          (extra.xp_awarded + (extra.daily_bonus_awarded || 0)) + ' XP!</div>';
+      }
+
+      var errBlock = evalObj.error_message
+        ? '<pre class="rounded bg-rose-500/10 border border-rose-500/30 p-2.5 font-mono text-rose-400 whitespace-pre-wrap">' + CC.escapeHtml(evalObj.error_message) + '</pre>'
+        : '';
+
+      var listHtml = cases.map(function (c) {
+        var badge = c.passed
+          ? '<span class="text-emerald-500 font-medium">Passed</span>'
+          : '<span class="text-rose-400 font-medium">' + CC.escapeHtml(c.status.replace(/_/g, ' ')) + '</span>';
+        if (c.case_type === 'hidden') {
+          return (
+            '<div class="rounded border border-line bg-canvas px-3 py-2 flex items-center justify-between">' +
+            '<span class="text-ink-muted">Hidden Test Case #' + c.index + '</span>' +
+            '<div class="flex items-center gap-3">' + badge + '<span class="font-mono text-ink-faint">' + c.time_ms + 'ms</span></div>' +
+            '</div>'
+          );
+        }
+        return (
+          '<div class="rounded border border-line bg-canvas p-2.5 space-y-1.5">' +
+          '<div class="flex items-center justify-between"><span class="font-medium text-ink">Sample #' + c.index + '</span>' + badge + '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">' +
+          '<div><span class="text-ink-faint">Input:</span><pre class="mt-0.5 bg-elevated/40 p-1.5 rounded overflow-x-auto">' + CC.escapeHtml(c.input_data) + '</pre></div>' +
+          '<div><span class="text-ink-faint">Expected:</span><pre class="mt-0.5 bg-elevated/40 p-1.5 rounded overflow-x-auto">' + CC.escapeHtml(c.expected_output) + '</pre></div>' +
+          '<div><span class="text-ink-faint">Actual:</span><pre class="mt-0.5 bg-elevated/40 p-1.5 rounded overflow-x-auto">' + CC.escapeHtml(c.actual_output || c.stderr || '') + '</pre></div>' +
+          '</div></div>'
+        );
+      }).join('');
+
+      container.innerHTML = hdr + xpNote + errBlock + '<div class="space-y-2">' + listHtml + '</div>';
+    }
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

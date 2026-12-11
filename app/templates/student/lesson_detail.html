@@ -1,0 +1,307 @@
+{% extends "app_shell.html" %}
+{% block title %}Lesson{% endblock %}
+{% block page_heading %}Interactive Lesson{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <a href="/learn" class="cc-btn-secondary text-xs">&larr; All Modules</a>
+      <span id="lesson-module-badge" class="cc-badge-neutral">Module</span>
+      <span id="lesson-status-badge"></span>
+    </div>
+    <div class="flex items-center gap-2">
+      <a id="lesson-prev-btn" href="#" class="cc-btn-secondary text-xs hidden">&larr; Previous</a>
+      <a id="lesson-next-btn" href="#" class="cc-btn-secondary text-xs hidden">Next &rarr;</a>
+      <button id="lesson-complete-btn" type="button" class="cc-btn-primary text-xs">Mark as Complete</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Explanation, Examples, Breakdown, Common Mistakes, Quiz -->
+    <div class="lg:col-span-7 space-y-6">
+      <div class="cc-card p-6">
+        <h2 id="lesson-title" class="text-xl font-semibold text-ink">Loading...</h2>
+        <p id="lesson-summary" class="mt-1.5 text-sm text-ink-muted"></p>
+        <div id="lesson-explanation" class="mt-5 text-sm leading-relaxed text-ink whitespace-pre-line"></div>
+      </div>
+
+      <!-- Code Examples -->
+      <div class="cc-card p-6 space-y-4">
+        <h3 class="text-sm font-semibold text-ink">Code Examples</h3>
+        <div id="lesson-examples" class="space-y-4"></div>
+      </div>
+
+      <!-- Step-by-Step Breakdown & Common Mistakes -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="cc-card p-5">
+          <h3 class="text-sm font-semibold text-ink mb-3">Step-by-Step Breakdown</h3>
+          <div id="lesson-breakdown" class="space-y-3 text-xs"></div>
+        </div>
+        <div class="cc-card p-5">
+          <h3 class="text-sm font-semibold text-ink mb-3">Common Mistakes</h3>
+          <div id="lesson-mistakes" class="space-y-3 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Short Quiz -->
+      <div class="cc-card p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-semibold text-ink">Quick Check Quiz</h3>
+          <span id="quiz-status" class="text-xs text-ink-muted"></span>
+        </div>
+        <div id="lesson-quiz" class="space-y-5"></div>
+        <button id="quiz-submit-btn" type="button" class="cc-btn-primary mt-5 text-xs">Check Answers</button>
+      </div>
+    </div>
+
+    <!-- Right Column: Embedded Coding Playground & Linked Practice Problem -->
+    <div class="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
+      <div class="cc-card overflow-hidden">
+        <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-ink">Interactive Playground</h3>
+            <p id="practice-prompt" class="mt-0.5 text-xs text-ink-muted"></p>
+          </div>
+          <span id="practice-badge"></span>
+        </div>
+
+        <div id="lesson-monaco" class="h-64 w-full border-b border-line"></div>
+
+        <div class="p-3.5 bg-elevated/40 border-b border-line flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="pg-run-btn" type="button" class="cc-btn-secondary text-xs">Run Code</button>
+            <button id="pg-reset-btn" type="button" class="cc-btn-ghost text-xs">Reset</button>
+          </div>
+          <button id="pg-check-btn" type="button" class="cc-btn-primary text-xs">Check Exercise</button>
+        </div>
+
+        <div class="p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs text-ink-faint">
+            <span>Output Terminal</span>
+            <span id="pg-exec-status"></span>
+          </div>
+          <pre id="pg-output" class="rounded-md bg-canvas border border-line p-3 font-mono text-xs text-ink min-h-[76px] max-h-48 overflow-auto whitespace-pre-wrap">Run code to see output...</pre>
+        </div>
+      </div>
+
+      <!-- Linked Practice Problem -->
+      <div id="linked-problem-card" class="hidden cc-card p-5">
+        <p class="text-xs font-medium uppercase tracking-wider text-ink-faint">Recommended Practice Problem</p>
+        <div class="mt-2 flex items-center justify-between gap-3">
+          <div>
+            <h4 id="linked-prob-title" class="text-sm font-semibold text-ink"></h4>
+            <div id="linked-prob-diff" class="mt-1"></div>
+          </div>
+          <a id="linked-prob-link" href="#" class="cc-btn-secondary text-xs">Solve Challenge &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monaco-helper.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var slug = {{ lesson_slug | tojson }};
+  var lessonData = null;
+  var editorInstance = null;
+
+  try {
+    var res = await CC.api('/api/learn/' + encodeURIComponent(slug));
+    lessonData = res.lesson;
+
+    document.getElementById('lesson-module-badge').textContent = 'Module ' + lessonData.module_number;
+    document.getElementById('lesson-title').textContent = lessonData.title;
+    document.getElementById('lesson-summary').textContent = lessonData.summary;
+    document.getElementById('lesson-explanation').textContent = lessonData.explanation_markdown;
+    document.getElementById('practice-prompt').textContent = lessonData.practice_prompt || 'Experiment freely with the code below.';
+
+    function renderStatus() {
+      var st = lessonData.progress.status;
+      document.getElementById('lesson-status-badge').innerHTML = st === 'completed'
+        ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Completed</span>'
+        : '<span class="cc-badge-accent">In Progress</span>';
+      if (lessonData.progress.practice_passed) {
+        document.getElementById('practice-badge').innerHTML = '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Exercise Passed</span>';
+      }
+      if (lessonData.progress.quiz_passed) {
+        document.getElementById('quiz-status').textContent = 'Quiz passed';
+      }
+    }
+    renderStatus();
+
+    if (lessonData.prev_slug) {
+      var prev = document.getElementById('lesson-prev-btn');
+      prev.href = '/learn/' + lessonData.prev_slug;
+      prev.classList.remove('hidden');
+    }
+    if (lessonData.next_slug) {
+      var nxt = document.getElementById('lesson-next-btn');
+      nxt.href = '/learn/' + lessonData.next_slug;
+      nxt.classList.remove('hidden');
+    }
+
+    // Examples
+    var exEl = document.getElementById('lesson-examples');
+    exEl.innerHTML = (lessonData.examples || []).map(function (ex, idx) {
+      return (
+        '<div class="rounded-md border border-line bg-canvas overflow-hidden">' +
+        '<div class="flex items-center justify-between px-3 py-2 border-b border-line bg-elevated/40">' +
+        '<span class="text-xs font-medium text-ink">' + CC.escapeHtml(ex.title) + '</span>' +
+        '<button type="button" data-ex-idx="' + idx + '" class="try-example-btn text-xs text-accent hover:underline">Try in Playground</button>' +
+        '</div>' +
+        '<pre class="p-3 font-mono text-xs text-ink overflow-x-auto">' + CC.escapeHtml(ex.code) + '</pre>' +
+        (ex.output ? '<div class="px-3 py-2 border-t border-line text-[11px] font-mono text-ink-muted">Output: ' + CC.escapeHtml(ex.output) + '</div>' : '') +
+        (ex.note ? '<div class="px-3 py-1.5 border-t border-line text-xs text-ink-faint">' + CC.escapeHtml(ex.note) + '</div>' : '') +
+        '</div>'
+      );
+    }).join('');
+
+    // Breakdown & Mistakes
+    document.getElementById('lesson-breakdown').innerHTML = (lessonData.breakdown || []).map(function (b) {
+      return '<div><p class="font-medium text-ink">' + CC.escapeHtml(b.step) + '</p><p class="text-ink-muted mt-0.5">' + CC.escapeHtml(b.detail) + '</p></div>';
+    }).join('');
+
+    document.getElementById('lesson-mistakes').innerHTML = (lessonData.common_mistakes || []).map(function (m) {
+      return '<div><p class="font-medium text-rose-400">' + CC.escapeHtml(m.mistake) + '</p><p class="text-ink-muted mt-0.5">' + CC.escapeHtml(m.fix) + '</p></div>';
+    }).join('');
+
+    // Quiz
+    var quizEl = document.getElementById('lesson-quiz');
+    quizEl.innerHTML = (lessonData.quiz || []).map(function (q, qIdx) {
+      return (
+        '<div class="quiz-q" data-q="' + qIdx + '">' +
+        '<p class="text-sm font-medium text-ink">' + (qIdx + 1) + '. ' + CC.escapeHtml(q.question) + '</p>' +
+        '<div class="mt-2.5 space-y-2">' +
+        (q.options || []).map(function (opt, oIdx) {
+          return (
+            '<label class="flex items-center gap-2.5 rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink cursor-pointer hover:border-line-strong">' +
+            '<input type="radio" name="q_' + qIdx + '" value="' + oIdx + '" class="accent-blue-500" />' +
+            '<span>' + CC.escapeHtml(opt) + '</span></label>'
+          );
+        }).join('') +
+        '</div><p class="quiz-feedback mt-2 text-xs hidden"></p></div>'
+      );
+    }).join('');
+
+    // Linked Problem
+    if (lessonData.linked_problem) {
+      document.getElementById('linked-prob-title').textContent = lessonData.linked_problem.title;
+      document.getElementById('linked-prob-diff').innerHTML = CC.difficultyBadge(lessonData.linked_problem.difficulty);
+      document.getElementById('linked-prob-link').href = '/problems/' + lessonData.linked_problem.slug;
+      document.getElementById('linked-problem-card').classList.remove('hidden');
+    }
+
+    // Monaco playground
+    var initialCode = (lessonData.progress && lessonData.progress.last_code) || lessonData.practice_starter_code || '';
+    var created = await CCMonaco.create(document.getElementById('lesson-monaco'), {
+      value: initialCode,
+      language: lessonData.language || 'python',
+      fontSize: 13,
+    });
+    editorInstance = created.editor;
+
+    document.querySelectorAll('.try-example-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.getAttribute('data-ex-idx'), 10);
+        var ex = lessonData.examples[idx];
+        if (ex && editorInstance) {
+          editorInstance.setValue(ex.code);
+          CC.toast('Loaded example into playground.', 'info');
+        }
+      });
+    });
+
+    document.getElementById('pg-reset-btn').addEventListener('click', function () {
+      if (editorInstance) editorInstance.setValue(lessonData.practice_starter_code || '');
+    });
+
+    document.getElementById('pg-run-btn').addEventListener('click', async function () {
+      var outEl = document.getElementById('pg-output');
+      var stEl = document.getElementById('pg-exec-status');
+      outEl.textContent = 'Running...';
+      try {
+        var runRes = await CC.api('/api/learn/' + encodeURIComponent(slug) + '/run-practice', {
+          method: 'POST',
+          body: { code: editorInstance.getValue() },
+        });
+        stEl.innerHTML = CC.statusBadge(runRes.status) + ' <span class="ml-1">' + runRes.time_ms + 'ms</span>';
+        outEl.textContent = runRes.stdout || runRes.stderr || runRes.compile_output || runRes.error_detail || '(no output)';
+      } catch (err) {
+        outEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById('pg-check-btn').addEventListener('click', async function () {
+      var outEl = document.getElementById('pg-output');
+      var stEl = document.getElementById('pg-exec-status');
+      outEl.textContent = 'Checking exercise...';
+      try {
+        var chk = await CC.api('/api/learn/' + encodeURIComponent(slug) + '/check-practice', {
+          method: 'POST',
+          body: { code: editorInstance.getValue() },
+        });
+        stEl.innerHTML = chk.passed ? CC.statusBadge('accepted') : CC.statusBadge('wrong_answer');
+        outEl.textContent = chk.passed
+          ? 'Exercise passed!\nOutput:\n' + chk.stdout
+          : ('Not quite.\nYour output:\n' + (chk.stdout || chk.stderr || '(empty)') + '\n\nExpected:\n' + chk.expected_output);
+        if (chk.passed) {
+          lessonData.progress.practice_passed = true;
+          renderStatus();
+          CC.toast('Practice exercise passed!', 'success');
+        }
+      } catch (err) {
+        CC.toast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('quiz-submit-btn').addEventListener('click', async function () {
+      var answers = [];
+      document.querySelectorAll('.quiz-q').forEach(function (qEl) {
+        var qIdx = qEl.getAttribute('data-q');
+        var checked = qEl.querySelector('input[name="q_' + qIdx + '"]:checked');
+        answers.push(checked ? parseInt(checked.value, 10) : null);
+      });
+      try {
+        var qRes = await CC.api('/api/learn/' + encodeURIComponent(slug) + '/submit-quiz', {
+          method: 'POST',
+          body: { answers: answers },
+        });
+        (qRes.feedback || []).forEach(function (fb) {
+          var qEl = document.querySelector('.quiz-q[data-q="' + fb.index + '"]');
+          var msg = qEl.querySelector('.quiz-feedback');
+          msg.classList.remove('hidden', 'text-emerald-500', 'text-rose-400');
+          msg.classList.add(fb.correct ? 'text-emerald-500' : 'text-rose-400');
+          msg.textContent = (fb.correct ? 'Correct: ' : 'Incorrect: ') + fb.explanation;
+        });
+        if (qRes.passed) {
+          lessonData.progress.quiz_passed = true;
+          renderStatus();
+          CC.toast('Quiz passed (' + qRes.score + '/' + qRes.total + ')!', 'success');
+        } else {
+          CC.toast('Scored ' + qRes.score + '/' + qRes.total + '. Review feedback below.', 'info');
+        }
+      } catch (err) {
+        CC.toast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('lesson-complete-btn').addEventListener('click', async function () {
+      try {
+        var cRes = await CC.api('/api/learn/' + encodeURIComponent(slug) + '/complete', { method: 'POST', body: {} });
+        lessonData.progress.status = 'completed';
+        renderStatus();
+        CC.toast(cRes.xp_awarded > 0 ? ('Module completed! +' + cRes.xp_awarded + ' XP') : 'Module marked completed.', 'success');
+      } catch (err) {
+        CC.toast(err.message, 'error');
+      }
+    });
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

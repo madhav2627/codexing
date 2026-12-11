@@ -1,0 +1,169 @@
+{% extends "app_shell.html" %}
+{% block title %}Contest Arena{% endblock %}
+{% block page_heading %}Contest Arena{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="cc-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 mb-1.5">
+        <a href="/contests" class="text-xs text-ink-faint hover:text-ink">&larr; All Contests</a>
+        <span id="c-status-badge"></span>
+      </div>
+      <h2 id="c-title" class="text-xl font-semibold text-ink">Loading contest...</h2>
+      <p id="c-desc" class="mt-1 text-sm text-ink-muted"></p>
+      <p id="c-times" class="mt-2 text-xs text-ink-faint"></p>
+    </div>
+    <div class="flex flex-col sm:items-end gap-2 shrink-0">
+      <div id="c-timer" class="font-mono text-sm font-semibold text-accent tabular-nums"></div>
+      <button id="c-reg-btn" type="button" class="cc-btn-primary text-xs hidden">Register to Compete</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Contest Problems & Submissions -->
+    <div class="lg:col-span-7 space-y-6">
+      <div class="cc-card p-5">
+        <h3 class="text-sm font-semibold text-ink mb-3">Contest Problems</h3>
+        <div id="c-problems" class="divide-y divide-line">
+          <p class="py-4 text-xs text-ink-faint">Loading problems...</p>
+        </div>
+      </div>
+
+      <div class="cc-card p-5">
+        <h3 class="text-sm font-semibold text-ink mb-3">My Contest Submissions</h3>
+        <div id="c-submissions" class="divide-y divide-line text-xs">
+          <p class="py-4 text-ink-faint">No contest submissions yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contest Leaderboard -->
+    <div class="lg:col-span-5 cc-card p-5">
+      <h3 class="text-sm font-semibold text-ink mb-3">Contest Standings</h3>
+      <div id="c-leaderboard" class="divide-y divide-line text-xs">
+        <p class="py-4 text-ink-faint">Loading standings...</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var slug = {{ contest_slug | tojson }};
+  var timerHandle = null;
+
+  async function loadContest() {
+    var res = await CC.api('/api/contests/' + encodeURIComponent(slug));
+    var c = res.contest;
+    document.getElementById('c-title').textContent = c.title;
+    document.getElementById('c-desc').textContent = c.description;
+    document.getElementById('c-times').textContent =
+      'Start: ' + CC.formatDate(c.start_time) + ' · End: ' + CC.formatDate(c.end_time) + ' · Duration: ' + c.duration_minutes + 'm';
+
+    var badge = c.status === 'active'
+      ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Live</span>'
+      : (c.status === 'upcoming' ? '<span class="cc-badge-accent">Upcoming</span>' : '<span class="cc-badge-neutral">Ended</span>');
+    document.getElementById('c-status-badge').innerHTML = badge;
+
+    var regBtn = document.getElementById('c-reg-btn');
+    if (c.status !== 'ended' && !c.is_registered) {
+      regBtn.classList.remove('hidden');
+      regBtn.onclick = async function () {
+        await CC.api('/api/contests/' + encodeURIComponent(slug) + '/register', { method: 'POST', body: {} });
+        CC.toast('Registered!', 'success');
+        loadContest();
+      };
+    } else {
+      regBtn.classList.add('hidden');
+    }
+
+    // Countdown
+    if (timerHandle) clearInterval(timerHandle);
+    var targetIso = c.status === 'upcoming' ? c.start_time : (c.status === 'active' ? c.end_time : null);
+    var labelPrefix = c.status === 'upcoming' ? 'Starts in ' : 'Ends in ';
+    function tick() {
+      var tEl = document.getElementById('c-timer');
+      if (!targetIso) { tEl.textContent = 'Contest Ended'; return; }
+      var diff = Math.max(0, Math.floor((new Date(targetIso) - Date.now()) / 1000));
+      var d = Math.floor(diff / 86400);
+      var h = Math.floor((diff % 86400) / 3600);
+      var m = Math.floor((diff % 3600) / 60);
+      var s = diff % 60;
+      tEl.textContent = labelPrefix + (d > 0 ? d + 'd ' : '') +
+        String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+    tick();
+    timerHandle = setInterval(tick, 1000);
+
+    // Problems
+    var probsEl = document.getElementById('c-problems');
+    if (!c.problems) {
+      probsEl.innerHTML = '<p class="py-6 text-xs text-ink-faint text-center">Problems unlock automatically when the contest begins.</p>';
+    } else if (!c.problems.length) {
+      probsEl.innerHTML = '<p class="py-6 text-xs text-ink-faint text-center">No problems assigned yet.</p>';
+    } else {
+      probsEl.innerHTML = c.problems.map(function (p, i) {
+        var solveLink = '/problems/' + CC.escapeHtml(p.slug) + (c.status === 'active' && c.is_registered ? ('?contest=' + encodeURIComponent(slug)) : '');
+        return (
+          '<div class="py-3 flex items-center justify-between gap-3">' +
+          '<div class="min-w-0">' +
+          '<div class="flex items-center gap-2">' +
+          '<span class="font-mono text-xs text-ink-faint">#' + (i + 1) + '</span>' +
+          '<a href="' + solveLink + '" class="text-sm font-medium text-ink hover:text-accent truncate">' + CC.escapeHtml(p.title) + '</a>' +
+          (p.solved_in_contest ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Solved</span>' : '') +
+          '</div>' +
+          '<div class="mt-1 flex items-center gap-2">' + CC.difficultyBadge(p.difficulty) +
+          '<span class="text-xs text-ink-faint tabular-nums">' + p.points + ' pts</span></div>' +
+          '</div>' +
+          '<a href="' + solveLink + '" class="cc-btn-secondary text-xs shrink-0">' + (c.status === 'active' ? 'Solve' : 'View') + '</a>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    // Submissions
+    var subsEl = document.getElementById('c-submissions');
+    if (!(c.my_submissions || []).length) {
+      subsEl.innerHTML = '<p class="py-4 text-ink-faint">No contest submissions yet.</p>';
+    } else {
+      subsEl.innerHTML = c.my_submissions.map(function (s) {
+        return (
+          '<div class="py-2.5 flex items-center justify-between gap-2">' +
+          '<div><p class="font-medium text-ink">' + CC.escapeHtml(s.problem_title) + '</p>' +
+          '<p class="text-[11px] text-ink-faint">' + CC.formatDate(s.submitted_at) + '</p></div>' +
+          '<div class="flex items-center gap-2">' +
+          (s.score_awarded > 0 ? '<span class="text-emerald-500 font-medium">+' + s.score_awarded + ' pts</span>' : '') +
+          CC.statusBadge(s.status) + '</div></div>'
+        );
+      }).join('');
+    }
+
+    // Leaderboard
+    var lbEl = document.getElementById('c-leaderboard');
+    if (!(c.leaderboard || []).length) {
+      lbEl.innerHTML = '<p class="py-4 text-ink-faint">No participants yet.</p>';
+    } else {
+      lbEl.innerHTML = c.leaderboard.map(function (r) {
+        return (
+          '<div class="py-2.5 flex items-center justify-between gap-2">' +
+          '<div class="flex items-center gap-2 min-w-0">' +
+          '<span class="w-5 font-mono text-ink-faint">#' + r.rank + '</span>' +
+          '<span class="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0" style="background:' + CC.escapeHtml(r.avatar_color) + '">' + CC.escapeHtml(r.initials) + '</span>' +
+          '<span class="font-medium text-ink truncate">' + CC.escapeHtml(r.full_name) + '</span>' +
+          '</div>' +
+          '<div class="text-right shrink-0 tabular-nums">' +
+          '<span class="font-semibold text-ink">' + r.score + ' pts</span>' +
+          '<span class="ml-2 text-ink-faint">' + r.problems_solved + ' solved</span>' +
+          '</div></div>'
+        );
+      }).join('');
+    }
+  }
+
+  loadContest().catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

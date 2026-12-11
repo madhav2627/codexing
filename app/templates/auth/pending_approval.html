@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Awaiting Approval{% endblock %}
+{% block body %}
+<div class="min-h-screen flex items-center justify-center px-4 bg-canvas">
+  <div class="cc-card max-w-md w-full p-6 text-center">
+    <h1 class="text-lg font-semibold text-ink">Awaiting administrator approval</h1>
+    <p class="mt-2 text-sm text-ink-muted">
+      Codexing is a private community. Your email is verified and an administrator will review your access request shortly.
+    </p>
+    <div class="mt-5 flex justify-center gap-3">
+      <a href="/dashboard" class="cc-btn-secondary">Check status</a>
+      <button id="pending-logout" type="button" class="cc-btn-ghost">Sign out</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('pending-logout').addEventListener('click', async function () {
+  await CC.api('/api/auth/logout', { method: 'POST' });
+  window.location.href = '/login';
+});
+</script>
+{% endblock %}

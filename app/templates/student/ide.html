@@ -1,0 +1,320 @@
+{% extends "app_shell.html" %}
+{% block title %}Practice IDE{% endblock %}
+{% block page_heading %}Practice IDE{% endblock %}
+{% block main_class %}flex-1 p-3 sm:p-4 max-w-[1600px] w-full mx-auto{% endblock %}
+
+{% block content %}
+<div id="ide-shell" class="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:h-[calc(100vh-5.5rem)]">
+  <!-- LEFT: Language Selector, Saved Snippets, Previous Sessions -->
+  <div class="lg:col-span-3 cc-card flex flex-col overflow-hidden">
+    <div class="p-3.5 border-b border-line space-y-2.5 shrink-0">
+      <label for="ide-lang" class="block text-[11px] font-medium uppercase tracking-wider text-ink-faint">Language</label>
+      <select id="ide-lang" class="cc-select w-full text-xs"></select>
+    </div>
+
+    <div class="flex-1 overflow-y-auto divide-y divide-line">
+      <!-- Saved Snippets -->
+      <div class="p-3.5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-ink-faint">Saved Snippets</span>
+          <button id="ide-new-snippet" type="button" class="text-xs text-accent hover:underline">+ New</button>
+        </div>
+        <div id="ide-snippets-list" class="space-y-1 text-xs">
+          <p class="text-ink-faint py-2">No saved snippets yet.</p>
+        </div>
+      </div>
+
+      <!-- Previous Sessions -->
+      <div class="p-3.5">
+        <span class="block text-[11px] font-medium uppercase tracking-wider text-ink-faint mb-2">Previous Sessions</span>
+        <div id="ide-sessions-list" class="space-y-1 text-xs">
+          <p class="text-ink-faint py-2">Run code to create a session.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Monaco Editor -->
+  <div id="ide-center" class="lg:col-span-6 cc-card flex flex-col overflow-hidden min-h-[380px]">
+    <div class="px-3.5 py-2 border-b border-line bg-elevated/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <input id="ide-session-title" type="text" value="Practice Session" class="bg-transparent text-xs font-medium text-ink focus:outline-none border-b border-transparent focus:border-accent px-1 py-0.5 w-44 truncate" />
+        <span id="ide-engine-pill" class="cc-badge-neutral text-[10px]"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="ide-format-btn" type="button" class="cc-btn-ghost text-xs" title="Format code">Format</button>
+        <button id="ide-reset-btn" type="button" class="cc-btn-ghost text-xs">Reset</button>
+        <button id="ide-clear-btn" type="button" class="cc-btn-ghost text-xs">Clear</button>
+        <button id="ide-fullscreen-btn" type="button" class="cc-btn-ghost text-xs">Fullscreen</button>
+      </div>
+    </div>
+
+    <div id="ide-monaco" class="flex-1 min-h-[260px]"></div>
+
+    <div class="px-3.5 py-2.5 border-t border-line bg-elevated/40 flex items-center justify-between gap-2 shrink-0">
+      <span id="ide-exec-meta" class="text-xs text-ink-faint font-mono">Ready</span>
+      <div class="flex items-center gap-2">
+        <button id="ide-save-btn" type="button" class="cc-btn-secondary text-xs">Save Code</button>
+        <button id="ide-run-btn" type="button" class="cc-btn-primary text-xs">Run Code</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Input Panel, Output Terminal, Errors, Execution Status -->
+  <div class="lg:col-span-3 flex flex-col gap-3 lg:h-full">
+    <div class="cc-card p-3.5 flex flex-col flex-1 min-h-[160px]">
+      <label for="ide-stdin" class="text-[11px] font-medium uppercase tracking-wider text-ink-faint mb-2">Standard Input (stdin)</label>
+      <textarea id="ide-stdin" class="cc-input flex-1 font-mono text-xs resize-none" placeholder="Optional input passed to input()..."></textarea>
+    </div>
+
+    <div class="cc-card p-3.5 flex flex-col flex-[1.6] min-h-[220px] overflow-hidden">
+      <div class="flex items-center justify-between mb-2 shrink-0">
+        <span class="text-[11px] font-medium uppercase tracking-wider text-ink-faint">Output Terminal</span>
+        <span id="ide-status-badge"></span>
+      </div>
+      <pre id="ide-stdout" class="flex-1 rounded-md bg-canvas border border-line p-2.5 font-mono text-xs text-ink overflow-auto whitespace-pre-wrap">Press Run Code to execute...</pre>
+      <div id="ide-err-wrap" class="hidden mt-2 shrink-0">
+        <p class="text-[11px] font-medium text-rose-400 mb-1">Errors / Compiler Output</p>
+        <pre id="ide-stderr" class="rounded-md bg-rose-500/10 border border-rose-500/30 p-2 font-mono text-[11px] text-rose-400 max-h-28 overflow-auto whitespace-pre-wrap"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save Snippet Modal -->
+<div id="snippet-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-sm w-full p-5">
+    <h3 class="text-sm font-semibold text-ink">Save Code Snippet</h3>
+    <form id="snippet-form" class="mt-4 space-y-3">
+      <div>
+        <label for="snippet-name" class="block text-xs text-ink-muted mb-1">Snippet title</label>
+        <input id="snippet-name" type="text" required class="cc-input" placeholder="e.g. Binary Search Template" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="snippet-cancel" type="button" class="cc-btn-secondary text-xs">Cancel</button>
+        <button type="submit" class="cc-btn-primary text-xs">Save Snippet</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monaco-helper.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var langSel = document.getElementById('ide-lang');
+  var snippetsEl = document.getElementById('ide-snippets-list');
+  var sessionsEl = document.getElementById('ide-sessions-list');
+  var stdinEl = document.getElementById('ide-stdin');
+  var titleEl = document.getElementById('ide-session-title');
+
+  var langs = [];
+  var activeSnippetId = null;
+  var activeSessionId = null;
+  var editor = null;
+  var monacoRef = null;
+
+  function currentLangObj() {
+    return langs.find(function (l) { return l.slug === langSel.value; }) || langs[0];
+  }
+
+  function renderLists(snippets, sessions) {
+    if (!snippets.length) {
+      snippetsEl.innerHTML = '<p class="text-ink-faint py-2">No saved snippets yet.</p>';
+    } else {
+      snippetsEl.innerHTML = snippets.map(function (s) {
+        return (
+          '<div class="group flex items-center justify-between gap-1 rounded px-2 py-1.5 hover:bg-elevated">' +
+          '<button type="button" data-snip-id="' + s.id + '" class="load-snip text-left flex-1 min-w-0 truncate text-ink font-medium">' +
+          CC.escapeHtml(s.title) + ' <span class="text-[10px] text-ink-faint">(' + CC.escapeHtml(s.language) + ')</span></button>' +
+          '<button type="button" data-del-snip="' + s.id + '" class="del-snip opacity-0 group-hover:opacity-100 text-rose-400 px-1" title="Delete">&times;</button>' +
+          '</div>'
+        );
+      }).join('');
+      snippetsEl.querySelectorAll('.load-snip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var s = snippets.find(function (x) { return x.id === parseInt(btn.getAttribute('data-snip-id'), 10); });
+          if (s) loadIntoEditor(s.language, s.code, s.stdin, s.title, s.id, null);
+        });
+      });
+      snippetsEl.querySelectorAll('.del-snip').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          var ok = await CC.confirm({ title: 'Delete Snippet', message: 'Remove this saved snippet permanently?', danger: true, confirmLabel: 'Delete' });
+          if (!ok) return;
+          await CC.api('/api/ide/snippets/' + btn.getAttribute('data-del-snip'), { method: 'DELETE' });
+          refreshWorkspace();
+        });
+      });
+    }
+
+    if (!sessions.length) {
+      sessionsEl.innerHTML = '<p class="text-ink-faint py-2">Run code to record a session.</p>';
+    } else {
+      sessionsEl.innerHTML = sessions.map(function (sess) {
+        return (
+          '<button type="button" data-sess-id="' + sess.id + '" class="load-sess w-full text-left rounded px-2 py-1.5 hover:bg-elevated block">' +
+          '<p class="text-ink font-medium truncate">' + CC.escapeHtml(sess.title) + '</p>' +
+          '<p class="text-[10px] text-ink-faint">' + CC.escapeHtml(sess.language) + ' · ' + CC.formatRelative(sess.updated_at) + '</p>' +
+          '</button>'
+        );
+      }).join('');
+      sessionsEl.querySelectorAll('.load-sess').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var s = sessions.find(function (x) { return x.id === parseInt(btn.getAttribute('data-sess-id'), 10); });
+          if (s) loadIntoEditor(s.language, s.code, s.stdin, s.title, null, s.id);
+        });
+      });
+    }
+  }
+
+  function loadIntoEditor(langSlug, code, stdin, title, snipId, sessId) {
+    langSel.value = langSlug;
+    var obj = currentLangObj();
+    if (obj && monacoRef && editor) {
+      monacoRef.editor.setModelLanguage(editor.getModel(), obj.monaco_language);
+    }
+    if (editor) editor.setValue(code || '');
+    stdinEl.value = stdin || '';
+    titleEl.value = title || 'Practice Session';
+    activeSnippetId = snipId;
+    activeSessionId = sessId;
+  }
+
+  async function refreshWorkspace() {
+    var ws = await CC.api('/api/ide/workspace');
+    langs = ws.languages || [];
+    if (langSel.options.length === 0) {
+      langSel.innerHTML = langs.map(function (l) {
+        return '<option value="' + CC.escapeHtml(l.slug) + '"' + (l.slug === ws.default_language ? ' selected' : '') + '>' + CC.escapeHtml(l.display_name) + '</option>';
+      }).join('');
+    }
+    document.getElementById('ide-engine-pill').textContent = ws.compiler_mode === 'judge0' ? 'Judge0 CE' : 'Local Sandbox';
+    renderLists(ws.snippets || [], ws.sessions || []);
+    return ws;
+  }
+
+  try {
+    var ws = await refreshWorkspace();
+    var initial = currentLangObj();
+    var created = await CCMonaco.create(document.getElementById('ide-monaco'), {
+      value: initial ? initial.starter_template : '',
+      language: initial ? initial.monaco_language : 'python',
+    });
+    editor = created.editor;
+    monacoRef = created.monaco;
+
+    langSel.addEventListener('change', function () {
+      var obj = currentLangObj();
+      if (obj && monacoRef && editor) {
+        monacoRef.editor.setModelLanguage(editor.getModel(), obj.monaco_language);
+        editor.setValue(obj.starter_template || '');
+      }
+      activeSnippetId = null;
+    });
+
+    document.getElementById('ide-new-snippet').addEventListener('click', function () {
+      var obj = currentLangObj();
+      loadIntoEditor(obj.slug, obj.starter_template, '', 'Untitled Snippet', null, null);
+    });
+
+    document.getElementById('ide-reset-btn').addEventListener('click', function () {
+      var obj = currentLangObj();
+      if (editor && obj) editor.setValue(obj.starter_template || '');
+    });
+
+    document.getElementById('ide-clear-btn').addEventListener('click', function () {
+      if (editor) editor.setValue('');
+      stdinEl.value = '';
+    });
+
+    document.getElementById('ide-format-btn').addEventListener('click', function () {
+      if (editor) editor.getAction('editor.action.formatDocument').run();
+    });
+
+    document.getElementById('ide-fullscreen-btn').addEventListener('click', function () {
+      var center = document.getElementById('ide-center');
+      center.classList.toggle('fixed');
+      center.classList.toggle('inset-0');
+      center.classList.toggle('z-40');
+    });
+
+    // Save Code modal
+    var modal = document.getElementById('snippet-modal');
+    document.getElementById('ide-save-btn').addEventListener('click', async function () {
+      if (activeSnippetId) {
+        await CC.api('/api/ide/snippets/' + activeSnippetId, {
+          method: 'PUT',
+          body: { title: titleEl.value, language: langSel.value, code: editor.getValue(), stdin: stdinEl.value },
+        });
+        CC.toast('Snippet updated.', 'success');
+        refreshWorkspace();
+      } else {
+        document.getElementById('snippet-name').value = titleEl.value === 'Practice Session' ? '' : titleEl.value;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    });
+    document.getElementById('snippet-cancel').addEventListener('click', function () {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+    document.getElementById('snippet-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var name = document.getElementById('snippet-name').value.trim();
+      var res = await CC.api('/api/ide/snippets', {
+        method: 'POST',
+        body: { title: name, language: langSel.value, code: editor.getValue(), stdin: stdinEl.value },
+      });
+      activeSnippetId = res.snippet.id;
+      titleEl.value = res.snippet.title;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      CC.toast('Snippet saved.', 'success');
+      refreshWorkspace();
+    });
+
+    // Run Code
+    document.getElementById('ide-run-btn').addEventListener('click', async function () {
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Running...';
+      document.getElementById('ide-exec-meta').textContent = 'Executing...';
+      document.getElementById('ide-stdout').textContent = 'Running code...';
+      document.getElementById('ide-err-wrap').classList.add('hidden');
+      try {
+        var res = await CC.api('/api/compiler/run', {
+          method: 'POST',
+          body: {
+            language: langSel.value,
+            code: editor.getValue(),
+            stdin: stdinEl.value,
+            session_id: activeSessionId,
+            session_title: titleEl.value,
+          },
+        });
+        if (res.session) activeSessionId = res.session.id;
+        document.getElementById('ide-status-badge').innerHTML = CC.statusBadge(res.status);
+        document.getElementById('ide-exec-meta').textContent = res.time_ms + 'ms · ' + Math.round((res.memory_kb || 0) / 1024) + 'MB (' + res.execution_engine + ')';
+        document.getElementById('ide-stdout').textContent = res.stdout || '(no stdout)';
+
+        var errText = res.compile_output || res.stderr || res.error_detail;
+        if (errText) {
+          document.getElementById('ide-stderr').textContent = errText;
+          document.getElementById('ide-err-wrap').classList.remove('hidden');
+        }
+        refreshWorkspace();
+      } catch (err) {
+        document.getElementById('ide-stdout').textContent = err.message;
+        CC.toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Code';
+      }
+    });
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

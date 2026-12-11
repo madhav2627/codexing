@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Create Account{% endblock %}
+{% block body %}
+<div class="relative min-h-screen flex flex-col justify-center items-center px-4 py-10 bg-canvas overflow-hidden">
+  <div class="pointer-events-none absolute inset-0 cc-grid-bg opacity-60"></div>
+  <div class="relative w-full max-w-md cc-animate-in">
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-white font-mono text-xs font-bold shadow-sm">&lt;/&gt;</span>
+        <div>
+          <p class="text-sm font-semibold text-ink">Codexing</p>
+          <p class="text-xs text-ink-faint">Join your private coding cohort</p>
+        </div>
+      </div>
+      <a href="/login" class="text-xs text-accent hover:underline">Sign in</a>
+    </div>
+
+    <div class="cc-card cc-spotlight p-6">
+      <h1 class="text-lg font-semibold text-ink">Create student account</h1>
+      <p class="mt-1 text-xs text-ink-muted">
+        {% if registration_mode == 'invite_only' %}
+          An invitation code from your host is required to join.
+        {% elif registration_mode == 'approval_required' %}
+          New accounts require administrator approval after email verification.
+        {% else %}
+          Enter an invitation code for instant access, or register for admin approval.
+        {% endif %}
+      </p>
+
+      <div id="reg-error" class="hidden mt-4 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400"></div>
+      <div id="reg-dev-verify" class="hidden mt-4 rounded-md border border-accent/30 bg-accent-subtle px-3 py-2.5 text-xs text-ink">
+        <p class="font-medium text-accent">Development Email Verification Link</p>
+        <p class="mt-1 text-ink-muted">SMTP is not configured locally. Click below to verify your email:</p>
+        <a id="reg-verify-link" href="#" class="mt-2 inline-block font-medium text-accent underline break-all"></a>
+      </div>
+
+      <form id="register-form" class="mt-5 space-y-4">
+        <div>
+          <label for="full_name" class="block text-xs font-medium text-ink-muted mb-1.5">Full name</label>
+          <input id="full_name" name="full_name" type="text" required class="cc-input" placeholder="Madhav Patel" />
+        </div>
+        <div>
+          <label for="email" class="block text-xs font-medium text-ink-muted mb-1.5">Email address</label>
+          <input id="email" name="email" type="email" required class="cc-input" placeholder="madhav@example.com" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="password" class="block text-xs font-medium text-ink-muted mb-1.5">Password</label>
+            <input id="password" name="password" type="password" required class="cc-input" placeholder="Min 8 chars + number" />
+          </div>
+          <div>
+            <label for="confirm_password" class="block text-xs font-medium text-ink-muted mb-1.5">Confirm password</label>
+            <input id="confirm_password" name="confirm_password" type="password" required class="cc-input" placeholder="Repeat password" />
+          </div>
+        </div>
+        <div>
+          <label for="invite_code" class="block text-xs font-medium text-ink-muted mb-1.5">
+            Invitation code
+            {% if registration_mode != 'invite_only' %}<span class="text-ink-faint font-normal">(optional if awaiting approval)</span>{% endif %}
+          </label>
+          <input id="invite_code" name="invite_code" type="text" class="cc-input font-mono uppercase"
+                 placeholder="e.g. CREW-2026" {% if registration_mode == 'invite_only' %}required{% endif %} />
+        </div>
+        <button id="reg-submit" type="submit" class="cc-btn-primary w-full">Create account</button>
+      </form>
+    </div>
+
+    <p class="mt-5 text-center text-xs text-ink-muted">
+      Already registered?
+      <a href="/login" class="text-accent font-medium hover:underline">Sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.getElementById('register-form');
+  var errBox = document.getElementById('reg-error');
+  var devBox = document.getElementById('reg-dev-verify');
+  var devLink = document.getElementById('reg-verify-link');
+  var btn = document.getElementById('reg-submit');
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    errBox.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Creating account...';
+    try {
+      var res = await CC.api('/api/auth/register', {
+        method: 'POST',
+        body: {
+          full_name: document.getElementById('full_name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+          confirm_password: document.getElementById('confirm_password').value,
+          invite_code: document.getElementById('invite_code').value,
+        },
+      });
+      if (res.dev_verification_url) {
+        sessionStorage.setItem('cc_dev_verify_url', res.dev_verification_url);
+        devLink.href = res.dev_verification_url;
+        devLink.textContent = res.dev_verification_url;
+        devBox.classList.remove('hidden');
+        CC.toast('Account created! Click the verification link to activate.', 'success');
+        btn.textContent = 'Account created';
+      } else {
+        window.location.href = res.next_route || '/onboarding';
+      }
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Create account';
+    }
+  });
+});
+</script>
+{% endblock %}

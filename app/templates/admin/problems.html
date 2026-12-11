@@ -1,0 +1,146 @@
+{% extends "app_shell.html" %}
+{% block title %}Problem Manager{% endblock %}
+{% block page_heading %}Problem Manager{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Problem Manager</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Create, edit, publish, archive, duplicate, or bulk import coding problems.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="/api/admin/problems/export" class="cc-btn-secondary text-xs">Export JSON</a>
+      <a href="/admin/problems/import" class="cc-btn-secondary text-xs">Bulk Import</a>
+      <a href="/admin/problems/new" class="cc-btn-primary text-xs">+ Add New Problem</a>
+    </div>
+  </div>
+
+  <div class="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+    <input id="pm-search" type="search" class="cc-input sm:col-span-2" placeholder="Search title, slug, or category..." />
+    <select id="pm-status" class="cc-select">
+      <option value="">All Statuses</option>
+      <option value="published">Published</option>
+      <option value="draft">Draft</option>
+      <option value="archived">Archived</option>
+    </select>
+    <select id="pm-diff" class="cc-select">
+      <option value="">All Difficulties</option>
+      <option value="easy">Easy</option>
+      <option value="medium">Medium</option>
+      <option value="hard">Hard</option>
+    </select>
+  </div>
+
+  <div class="cc-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-line bg-elevated/50 text-xs font-medium text-ink-muted">
+            <th class="py-3 px-4">Problem</th>
+            <th class="py-3 px-4">Topic</th>
+            <th class="py-3 px-4">Difficulty</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4 text-center">Tests (Pub/Hid)</th>
+            <th class="py-3 px-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="pm-tbody" class="divide-y divide-line text-xs">
+          <tr><td colspan="6" class="py-8 text-center text-ink-faint">Loading problems...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var tbody = document.getElementById('pm-tbody');
+  var searchEl = document.getElementById('pm-search');
+  var statusEl = document.getElementById('pm-status');
+  var diffEl = document.getElementById('pm-diff');
+
+  function pubBadge(st) {
+    if (st === 'published') return '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Published</span>';
+    if (st === 'archived') return '<span class="cc-badge-neutral">Archived</span>';
+    return '<span class="cc-badge bg-amber-500/10 text-amber-500 border-amber-500/20">Draft</span>';
+  }
+
+  async function load() {
+    var qs = new URLSearchParams({
+      search: searchEl.value.trim(),
+      status: statusEl.value,
+      difficulty: diffEl.value,
+    });
+    var res = await CC.api('/api/admin/problems?' + qs.toString());
+    var rows = res.problems || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-ink-faint">No problems found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(function (p) {
+      var toggleTarget = p.status === 'published' ? 'draft' : 'published';
+      var toggleLabel = p.status === 'published' ? 'Unpublish' : 'Publish';
+      return (
+        '<tr class="hover:bg-elevated/40">' +
+        '<td class="py-3 px-4">' +
+        '<a href="/admin/problems/' + p.id + '/edit" class="font-medium text-ink hover:text-accent text-sm">' + CC.escapeHtml(p.title) + '</a>' +
+        '<p class="font-mono text-[11px] text-ink-faint">' + CC.escapeHtml(p.slug) + ' · ' + p.xp_reward + ' XP</p>' +
+        '</td>' +
+        '<td class="py-3 px-4 text-ink-muted">' + CC.escapeHtml(p.category ? p.category.name : '') + '</td>' +
+        '<td class="py-3 px-4">' + CC.difficultyBadge(p.difficulty) + '</td>' +
+        '<td class="py-3 px-4">' + pubBadge(p.status) + '</td>' +
+        '<td class="py-3 px-4 text-center font-mono text-ink-muted">' + p.public_cases_count + ' / ' + p.hidden_cases_count + '</td>' +
+        '<td class="py-3 px-4 text-right whitespace-nowrap space-x-1">' +
+        '<a href="/admin/problems/' + p.id + '/edit" class="cc-btn-ghost text-xs px-2 py-1">Edit</a>' +
+        '<button type="button" data-st-id="' + p.id + '" data-st="' + toggleTarget + '" class="pm-status-btn cc-btn-ghost text-xs px-2 py-1">' + toggleLabel + '</button>' +
+        '<button type="button" data-dup-id="' + p.id + '" class="pm-dup-btn cc-btn-ghost text-xs px-2 py-1">Duplicate</button>' +
+        (p.status !== 'archived' ? '<button type="button" data-st-id="' + p.id + '" data-st="archived" class="pm-status-btn cc-btn-ghost text-xs px-2 py-1">Archive</button>' : '') +
+        '<button type="button" data-del-id="' + p.id + '" data-title="' + CC.escapeHtml(p.title) + '" class="pm-del-btn cc-btn-ghost text-xs px-2 py-1 text-rose-400">Delete</button>' +
+        '</td></tr>'
+      );
+    }).join('');
+
+    tbody.querySelectorAll('.pm-status-btn').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var st = b.getAttribute('data-st');
+        await CC.api('/api/admin/problems/' + b.getAttribute('data-st-id') + '/status', { method: 'PATCH', body: { status: st } });
+        CC.toast('Updated status to ' + st + '.', 'success');
+        load();
+      });
+    });
+
+    tbody.querySelectorAll('.pm-dup-btn').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        await CC.api('/api/admin/problems/' + b.getAttribute('data-dup-id') + '/duplicate', { method: 'POST', body: {} });
+        CC.toast('Problem duplicated as draft.', 'success');
+        load();
+      });
+    });
+
+    tbody.querySelectorAll('.pm-del-btn').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var ok = await CC.confirm({
+          title: 'Delete Problem',
+          message: 'Permanently delete "' + b.getAttribute('data-title') + '" and all its test cases and submissions? This cannot be undone.',
+          danger: true,
+          confirmLabel: 'Delete Permanently',
+        });
+        if (!ok) return;
+        await CC.api('/api/admin/problems/' + b.getAttribute('data-del-id'), { method: 'DELETE' });
+        CC.toast('Problem deleted.', 'success');
+        load();
+      });
+    });
+  }
+
+  searchEl.addEventListener('input', load);
+  statusEl.addEventListener('change', load);
+  diffEl.addEventListener('change', load);
+  load().catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

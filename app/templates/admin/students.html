@@ -1,0 +1,207 @@
+{% extends "app_shell.html" %}
+{% block title %}Student Management{% endblock %}
+{% block page_heading %}Student Management &amp; Invitations{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+  <!-- Invitation Access Management -->
+  <div class="cc-card p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-ink">Private Community Invitation Codes</h2>
+        <p class="text-xs text-ink-muted">Share invitation codes with friends to grant instant sign-up access.</p>
+      </div>
+      <form id="inv-form" class="flex flex-wrap items-center gap-2">
+        <input id="inv-code" type="text" class="cc-input w-36 font-mono uppercase text-xs" placeholder="AUTO-CODE" />
+        <input id="inv-note" type="text" class="cc-input w-44 text-xs" placeholder="Note (e.g. Batch 1)" />
+        <input id="inv-max" type="number" min="1" class="cc-input w-24 text-xs" placeholder="Max uses" />
+        <button type="submit" class="cc-btn-primary text-xs">Create Code</button>
+      </form>
+    </div>
+    <div id="inv-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+  </div>
+
+  <!-- Students Table -->
+  <div class="space-y-4">
+    <div class="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+      <input id="sm-search" type="search" class="cc-input sm:col-span-2" placeholder="Search name or email..." />
+      <select id="sm-status" class="cc-select">
+        <option value="">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="pending_approval">Pending Approval</option>
+        <option value="pending_verification">Pending Verification</option>
+        <option value="suspended">Suspended</option>
+      </select>
+      <select id="sm-role" class="cc-select">
+        <option value="">All Roles</option>
+        <option value="STUDENT">Student</option>
+        <option value="ADMIN">Admin</option>
+        <option value="HOST">Host</option>
+      </select>
+    </div>
+
+    <div class="cc-card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-line bg-elevated/50 text-xs font-medium text-ink-muted">
+              <th class="py-3 px-4">Member</th>
+              <th class="py-3 px-4">Role</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4 text-right">Solved / XP</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sm-tbody" class="divide-y divide-line text-xs">
+            <tr><td colspan="5" class="py-8 text-center text-ink-faint">Loading members...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var isHost = {{ 'true' if current_user and current_user.is_host else 'false' }};
+  var currentUserId = {{ current_user.id if current_user else 0 }};
+
+  async function loadInvites() {
+    var res = await CC.api('/api/admin/invitations');
+    var list = document.getElementById('inv-list');
+    var items = res.invitations || [];
+    list.innerHTML = items.map(function (inv) {
+      return (
+        '<div class="rounded border border-line bg-canvas p-3 flex items-center justify-between gap-2">' +
+        '<div class="min-w-0">' +
+        '<p class="font-mono font-semibold text-ink">' + CC.escapeHtml(inv.code) + '</p>' +
+        '<p class="text-[11px] text-ink-faint truncate">' + CC.escapeHtml(inv.note || 'Invite code') + ' · Uses: ' + inv.use_count + (inv.max_uses ? '/' + inv.max_uses : '') + '</p>' +
+        '</div>' +
+        (inv.is_usable
+          ? '<button type="button" data-rev-inv="' + inv.id + '" class="rev-inv text-rose-400 hover:underline shrink-0">Revoke</button>'
+          : '<span class="cc-badge-neutral shrink-0">Inactive</span>') +
+        '</div>'
+      );
+    }).join('') || '<p class="text-ink-faint">No invitation codes created.</p>';
+
+    list.querySelectorAll('.rev-inv').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        await CC.api('/api/admin/invitations/' + b.getAttribute('data-rev-inv'), { method: 'DELETE' });
+        CC.toast('Invitation revoked.', 'success');
+        loadInvites();
+      });
+    });
+  }
+
+  document.getElementById('inv-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      await CC.api('/api/admin/invitations', {
+        method: 'POST',
+        body: {
+          code: document.getElementById('inv-code').value.trim(),
+          note: document.getElementById('inv-note').value.trim(),
+          max_uses: document.getElementById('inv-max').value || null,
+        },
+      });
+      document.getElementById('inv-form').reset();
+      CC.toast('Invitation code created.', 'success');
+      loadInvites();
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  async function loadStudents() {
+    var qs = new URLSearchParams({
+      search: document.getElementById('sm-search').value.trim(),
+      status: document.getElementById('sm-status').value,
+      role: document.getElementById('sm-role').value,
+    });
+    var res = await CC.api('/api/admin/students?' + qs.toString());
+    var tbody = document.getElementById('sm-tbody');
+    var rows = res.students || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-ink-faint">No matching members.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(function (u) {
+      var stBadge = u.status === 'active'
+        ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Active</span>'
+        : (u.status === 'suspended'
+          ? '<span class="cc-badge-hard">Suspended</span>'
+          : '<span class="cc-badge-medium">' + CC.escapeHtml(u.status.replace('_', ' ')) + '</span>');
+
+      var roleCell = (isHost && u.id !== currentUserId)
+        ? '<select data-role-uid="' + u.id + '" class="role-sel cc-select py-1 px-2 text-xs">' +
+          ['STUDENT', 'ADMIN', 'HOST'].map(function (r) {
+            return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + r + '</option>';
+          }).join('') + '</select>'
+        : '<span class="cc-badge-neutral">' + CC.escapeHtml(u.role) + '</span>';
+
+      var actionBtns = '';
+      if (u.id !== currentUserId) {
+        if (u.status === 'suspended' || u.status === 'pending_approval' || u.status === 'pending_verification') {
+          actionBtns += '<button type="button" data-st-uid="' + u.id + '" data-st="active" class="sm-st-btn cc-btn-secondary text-xs py-1 px-2.5">' + (u.status === 'suspended' ? 'Reactivate' : 'Approve') + '</button> ';
+        }
+        if (u.status === 'active' && u.role !== 'HOST') {
+          actionBtns += '<button type="button" data-st-uid="' + u.id + '" data-st="suspended" class="sm-st-btn cc-btn-ghost text-rose-400 text-xs py-1 px-2">Suspend</button>';
+        }
+      }
+
+      return (
+        '<tr class="hover:bg-elevated/40">' +
+        '<td class="py-3 px-4">' +
+        '<a href="/users/' + u.id + '" class="font-medium text-ink hover:text-accent text-sm">' + CC.escapeHtml(u.full_name) + '</a>' +
+        '<p class="text-[11px] text-ink-faint">' + CC.escapeHtml(u.email) + '</p>' +
+        '</td>' +
+        '<td class="py-3 px-4">' + roleCell + '</td>' +
+        '<td class="py-3 px-4">' + stBadge + '</td>' +
+        '<td class="py-3 px-4 text-right font-mono tabular-nums">' + u.problems_solved + ' solved · ' + u.total_xp + ' XP</td>' +
+        '<td class="py-3 px-4 text-right whitespace-nowrap">' +
+        '<a href="/users/' + u.id + '" class="cc-btn-ghost text-xs py-1 px-2 mr-1">Profile</a>' +
+        actionBtns + '</td></tr>'
+      );
+    }).join('');
+
+    tbody.querySelectorAll('.sm-st-btn').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var nextSt = b.getAttribute('data-st');
+        if (nextSt === 'suspended') {
+          var ok = await CC.confirm({ title: 'Suspend Account', message: 'Revoke active sessions and block sign-in for this user?', danger: true, confirmLabel: 'Suspend' });
+          if (!ok) return;
+        }
+        await CC.api('/api/admin/students/' + b.getAttribute('data-st-uid') + '/status', { method: 'PATCH', body: { status: nextSt } });
+        CC.toast('Account updated.', 'success');
+        loadStudents();
+      });
+    });
+
+    tbody.querySelectorAll('.role-sel').forEach(function (sel) {
+      sel.addEventListener('change', async function () {
+        var newRole = sel.value;
+        var ok = await CC.confirm({ title: 'Change Role', message: 'Grant ' + newRole + ' role to this user?', confirmLabel: 'Update Role' });
+        if (!ok) { loadStudents(); return; }
+        try {
+          await CC.api('/api/admin/students/' + sel.getAttribute('data-role-uid') + '/role', { method: 'PATCH', body: { role: newRole } });
+          CC.toast('Role updated to ' + newRole + '.', 'success');
+        } catch (err) {
+          CC.toast(err.message, 'error');
+          loadStudents();
+        }
+      });
+    });
+  }
+
+  document.getElementById('sm-search').addEventListener('input', loadStudents);
+  document.getElementById('sm-status').addEventListener('change', loadStudents);
+  document.getElementById('sm-role').addEventListener('change', loadStudents);
+
+  loadInvites();
+  loadStudents();
+});
+</script>
+{% endblock %}

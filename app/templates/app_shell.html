@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% macro nav_icon(name) %}
+  {% if name == 'dashboard' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+  {% elif name == 'learn' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+  {% elif name == 'problems' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+  {% elif name == 'ide' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="16" y2="15"/></svg>
+  {% elif name == 'contests' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+  {% elif name == 'leaderboard' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+  {% elif name == 'community' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+  {% elif name == 'profile' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+  {% elif name == 'settings' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  {% elif name == 'shield' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+  {% elif name == 'testcases' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+  {% elif name == 'students' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+  {% elif name == 'analytics' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+  {% endif %}
+{% endmacro %}
+
+{% macro render_nav_link(href, key, label, icon_name) %}
+  {% set is_active = (active_nav == key) %}
+  <a href="{{ href }}"
+     data-nav-label="{{ label }}"
+     title="{{ label }}"
+     class="cc-nav-link group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all duration-150 {{ 'bg-accent-subtle text-accent border border-accent/20 shadow-xs' if is_active else 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent' }}">
+    {% if is_active %}
+    <span class="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r bg-accent"></span>
+    {% endif %}
+    <span class="transition-transform duration-150 group-hover:scale-105">{{ nav_icon(icon_name) }}</span>
+    <span class="cc-sidebar-text truncate">{{ label }}</span>
+  </a>
+{% endmacro %}
+
+{% block body %}
+<div class="flex min-h-screen bg-canvas">
+  <!-- Mobile Backdrop -->
+  <div id="cc-mobile-backdrop" class="fixed inset-0 z-30 hidden bg-black/50 lg:hidden"></div>
+
+  <!-- Sidebar -->
+  <aside id="cc-sidebar"
+         class="fixed inset-y-0 left-0 z-40 flex flex-col w-60 bg-surface border-r border-line transition-all duration-200 -translate-x-full lg:translate-x-0 lg:static lg:shrink-0">
+    <!-- Brand -->
+    <div class="h-14 flex items-center justify-between px-3.5 border-b border-line shrink-0">
+      <a href="/dashboard" class="flex items-center gap-2.5 min-w-0">
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-white font-mono text-xs font-bold tracking-tight">&lt;/&gt;</span>
+        <span class="cc-sidebar-text font-semibold text-sm tracking-tight text-ink truncate">Codexing</span>
+      </a>
+      <button id="cc-mobile-close" type="button" class="lg:hidden cc-btn-ghost p-1" aria-label="Close navigation">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav class="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+      <div>
+        <p class="cc-sidebar-text px-2.5 mb-1.5 text-[11px] font-medium uppercase tracking-wider text-ink-faint">Workspace</p>
+        <div class="space-y-0.5">
+          {{ render_nav_link('/dashboard', 'dashboard', 'Dashboard', 'dashboard') }}
+          {{ render_nav_link('/learn', 'learn', 'Learn', 'learn') }}
+          {{ render_nav_link('/problems', 'problems', 'Problems', 'problems') }}
+          {{ render_nav_link('/ide', 'ide', 'Practice IDE', 'ide') }}
+          {{ render_nav_link('/contests', 'contests', 'Contests', 'contests') }}
+          {{ render_nav_link('/leaderboard', 'leaderboard', 'Leaderboard', 'leaderboard') }}
+          {{ render_nav_link('/community', 'community', 'Community', 'community') }}
+          {{ render_nav_link('/profile', 'profile', 'My Profile', 'profile') }}
+          {{ render_nav_link('/settings', 'settings', 'Settings', 'settings') }}
+        </div>
+      </div>
+
+      {% if current_user and current_user.is_admin_or_host %}
+      <div class="pt-3 border-t border-line">
+        <p class="cc-sidebar-text px-2.5 mb-1.5 text-[11px] font-medium uppercase tracking-wider text-accent">Admin Panel</p>
+        <div class="space-y-0.5">
+          {{ render_nav_link('/admin', 'admin_dashboard', 'Dashboard', 'shield') }}
+          {{ render_nav_link('/admin/problems', 'admin_problems', 'Problem Manager', 'problems') }}
+          {{ render_nav_link('/admin/learn', 'admin_learn', 'Learning Content', 'learn') }}
+          {{ render_nav_link('/admin/test-cases', 'admin_test_cases', 'Test Case Manager', 'testcases') }}
+          {{ render_nav_link('/admin/students', 'admin_students', 'Student Management', 'students') }}
+          {{ render_nav_link('/admin/contests', 'admin_contests', 'Contest Manager', 'contests') }}
+          {{ render_nav_link('/admin/analytics', 'admin_analytics', 'Analytics', 'analytics') }}
+          {{ render_nav_link('/admin/settings', 'admin_settings', 'Settings', 'settings') }}
+        </div>
+      </div>
+      {% endif %}
+    </nav>
+
+    <!-- User Footer -->
+    {% if current_user %}
+    <div class="p-2.5 border-t border-line shrink-0">
+      <div class="flex items-center gap-2.5 px-2 py-1.5">
+        <div class="h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0"
+             style="background-color: {{ current_user.avatar_color or '#3b82f6' }};">
+          {{ current_user.initials }}
+        </div>
+        <div class="cc-sidebar-text min-w-0 flex-1">
+          <p class="text-xs font-medium text-ink truncate">{{ current_user.full_name }}</p>
+          <p class="text-[11px] text-ink-faint truncate">{{ current_user.role_name }} &middot; <span class="tabular-nums">{{ current_user.total_xp }} XP</span></p>
+        </div>
+        <button id="cc-logout-btn" type="button" title="Log out" class="cc-sidebar-text cc-btn-ghost p-1.5 text-ink-faint hover:text-ink">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+
+  <!-- Main Column -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header Bar -->
+    <header class="h-14 sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 bg-canvas/85 backdrop-blur-md border-b border-line shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="cc-mobile-open" type="button" class="lg:hidden cc-btn-ghost p-1.5" aria-label="Open navigation">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <button id="cc-sidebar-toggle" type="button" class="hidden lg:inline-flex cc-btn-ghost p-1.5" title="Toggle sidebar">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold text-ink truncate">{% block page_heading %}Codexing{% endblock %}</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="/daily-challenge" class="hidden sm:inline-flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink hover:border-line-strong transition-all duration-150">
+          <span class="cc-live-dot"></span>
+          <span>Daily Challenge</span>
+        </a>
+
+        <!-- Theme Switcher -->
+        <button id="cc-theme-toggle" type="button" class="cc-btn-ghost p-2" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <svg id="cc-icon-sun" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="cc-icon-moon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <!-- Notifications Bell Dropdown -->
+        <div class="relative">
+          <button id="cc-notif-btn" type="button" class="cc-btn-ghost p-2 relative" title="Notifications" aria-label="Notifications">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="cc-notif-badge" class="hidden absolute top-1 right-1 h-4 min-w-[16px] px-1 rounded-full bg-accent text-[10px] font-semibold text-white flex items-center justify-center tabular-nums">0</span>
+          </button>
+          <div id="cc-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 cc-card shadow-xl z-30 overflow-hidden">
+            <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-line">
+              <span class="text-xs font-semibold text-ink">Notifications</span>
+              <button id="cc-notif-read-all" type="button" class="text-xs text-accent hover:underline">Mark all read</button>
+            </div>
+            <div id="cc-notif-list" class="max-h-72 overflow-y-auto divide-y divide-line text-xs">
+              <div class="p-4 text-center text-ink-faint">Loading...</div>
+            </div>
+            <a href="/notifications" class="block text-center py-2 text-xs font-medium text-ink-muted hover:text-ink border-t border-line bg-elevated/50">
+              View notification history
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Body -->
+    <main class="{% block main_class %}flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto cc-animate-in{% endblock %}">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "app_shell.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_heading %}Platform Analytics{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h2 class="text-xl font-semibold text-ink">Analytics</h2>
+    <p class="mt-0.5 text-sm text-ink-muted">Live submission activity, verdict ratios, and popular problem metrics.</p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-8 cc-card p-5">
+      <h3 class="text-sm font-semibold text-ink mb-4">14-Day Submission Activity</h3>
+      <div class="h-64">
+        <canvas id="an-timeseries"></canvas>
+      </div>
+    </div>
+    <div class="lg:col-span-4 cc-card p-5">
+      <h3 class="text-sm font-semibold text-ink mb-4">Verdict Breakdown</h3>
+      <div class="h-64 flex items-center justify-center">
+        <canvas id="an-verdicts"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="cc-card overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-line">
+      <h3 class="text-sm font-semibold text-ink">Most Attempted Problems</h3>
+    </div>
+    <table class="w-full text-left border-collapse text-sm">
+      <thead>
+        <tr class="border-b border-line bg-elevated/50 text-xs text-ink-muted">
+          <th class="py-2.5 px-4">Problem</th>
+          <th class="py-2.5 px-4">Difficulty</th>
+          <th class="py-2.5 px-4 text-right">Attempts</th>
+        </tr>
+      </thead>
+      <tbody id="an-popular" class="divide-y divide-line text-xs">
+        <tr><td colspan="3" class="py-6 text-center text-ink-faint">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  try {
+    var data = await CC.api('/api/admin/analytics');
+
+    if (window.Chart) {
+      new Chart(document.getElementById('an-timeseries').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: data.timeseries.labels.map(function (d) { return d.slice(5); }),
+          datasets: [
+            { label: 'Total Submissions', data: data.timeseries.total, backgroundColor: 'rgba(59, 130, 246, 0.35)', borderColor: '#3b82f6', borderWidth: 1 },
+            { label: 'Accepted', data: data.timeseries.accepted, backgroundColor: 'rgba(16, 185, 129, 0.5)', borderColor: '#10b981', borderWidth: 1 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+
+      var vKeys = Object.keys(data.verdicts || {});
+      var vVals = vKeys.map(function (k) { return data.verdicts[k]; });
+      new Chart(document.getElementById('an-verdicts').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: vKeys.length ? vKeys : ['No Submissions'],
+          datasets: [{
+            data: vVals.length ? vVals : [1],
+            backgroundColor: vVals.length ? ['#10b981', '#f43f5e', '#f59e0b', '#3b82f6', '#8b5cf6'] : ['#27272a'],
+            borderWidth: 0,
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '65%' },
+      });
+    }
+
+    var popEl = document.getElementById('an-popular');
+    var rows = data.popular_problems || [];
+    popEl.innerHTML = rows.map(function (r) {
+      return (
+        '<tr>' +
+        '<td class="py-3 px-4"><a href="/problems/' + CC.escapeHtml(r.slug) + '" class="font-medium text-ink hover:text-accent">' + CC.escapeHtml(r.title) + '</a></td>' +
+        '<td class="py-3 px-4">' + CC.difficultyBadge(r.difficulty) + '</td>' +
+        '<td class="py-3 px-4 text-right font-mono tabular-nums">' + r.attempts + '</td>' +
+        '</tr>'
+      );
+    }).join('') || '<tr><td colspan="3" class="py-6 text-center text-ink-faint">No submission attempts yet.</td></tr>';
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

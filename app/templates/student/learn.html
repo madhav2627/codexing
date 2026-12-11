@@ -1,0 +1,105 @@
+{% extends "app_shell.html" %}
+{% block title %}Learn{% endblock %}
+{% block page_heading %}Learn{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Interactive Programming Course</h2>
+      <p class="mt-1 text-sm text-ink-muted">Structured lessons with examples, interactive playground, quizzes, and linked practice problems.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <label for="learn-lang-select" class="text-xs text-ink-muted">Track:</label>
+      <select id="learn-lang-select" class="cc-select text-xs"></select>
+    </div>
+  </div>
+
+  <!-- Course Progress Summary -->
+  <div class="cc-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex-1 min-w-0">
+      <div class="flex items-center justify-between text-xs mb-2">
+        <span class="font-medium text-ink">Course Progress</span>
+        <span id="course-progress-text" class="text-ink-muted tabular-nums">0 / 0 completed</span>
+      </div>
+      <div class="h-2 w-full rounded-full bg-elevated overflow-hidden">
+        <div id="course-progress-bar" class="h-full bg-accent transition-all duration-300" style="width: 0%;"></div>
+      </div>
+    </div>
+    <a id="continue-course-btn" href="#" class="cc-btn-primary shrink-0 hidden">Continue Learning</a>
+  </div>
+
+  <!-- Modules List -->
+  <div id="lessons-list" class="space-y-2.5">
+    <div class="cc-card p-8 text-center text-sm text-ink-faint">Loading course modules...</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var langSelect = document.getElementById('learn-lang-select');
+  var listEl = document.getElementById('lessons-list');
+
+  async function loadCourse(langSlug) {
+    var url = '/api/learn' + (langSlug ? ('?language=' + encodeURIComponent(langSlug)) : '');
+    var res = await CC.api(url);
+
+    if (langSelect.options.length === 0) {
+      langSelect.innerHTML = (res.languages || []).map(function (l) {
+        return '<option value="' + CC.escapeHtml(l.slug) + '"' + (l.slug === res.active_language ? ' selected' : '') + '>' +
+          CC.escapeHtml(l.name) + (l.has_curriculum ? '' : ' (Coming Soon)') + '</option>';
+      }).join('');
+    }
+
+    var pct = res.total_count ? Math.round((res.completed_count / res.total_count) * 100) : 0;
+    document.getElementById('course-progress-text').textContent = res.completed_count + ' / ' + res.total_count + ' completed (' + pct + '%)';
+    document.getElementById('course-progress-bar').style.width = pct + '%';
+
+    var contBtn = document.getElementById('continue-course-btn');
+    if (res.continue_slug) {
+      contBtn.href = '/learn/' + res.continue_slug;
+      contBtn.classList.remove('hidden');
+    } else {
+      contBtn.classList.add('hidden');
+    }
+
+    var lessons = res.lessons || [];
+    if (!lessons.length) {
+      listEl.innerHTML = '<div class="cc-card p-8 text-center text-sm text-ink-muted">Curriculum modules for this language are coming soon. Switch to Python for the complete 15-module path or practice in the <a href="/ide" class="text-accent underline">Practice IDE</a>.</div>';
+      return;
+    }
+
+    listEl.innerHTML = lessons.map(function (l) {
+      var done = l.progress_status === 'completed';
+      var inProg = l.progress_status === 'in_progress';
+      var badge = done
+        ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Completed</span>'
+        : (inProg ? '<span class="cc-badge-accent">In Progress</span>' : '<span class="cc-badge-neutral">Not Started</span>');
+
+      return (
+        '<a href="/learn/' + CC.escapeHtml(l.slug) + '" class="cc-card-interactive cc-spotlight p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 block">' +
+        '<div class="flex items-start gap-3.5 min-w-0">' +
+        '<div class="h-8 w-8 rounded-md flex items-center justify-center text-xs font-mono font-semibold shrink-0 ' +
+        (done ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' : 'bg-elevated text-ink-muted border border-line') + '">' +
+        String(l.module_number).padStart(2, '0') +
+        '</div>' +
+        '<div class="min-w-0">' +
+        '<h3 class="text-sm font-semibold text-ink">' + CC.escapeHtml(l.title) + '</h3>' +
+        '<p class="mt-0.5 text-xs text-ink-muted line-clamp-2">' + CC.escapeHtml(l.summary) + '</p>' +
+        '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-2.5 shrink-0 pl-11 sm:pl-0">' +
+        '<span class="text-xs text-ink-faint tabular-nums">+' + l.xp_reward + ' XP</span>' +
+        badge +
+        '</div></a>'
+      );
+    }).join('');
+  }
+
+  langSelect.addEventListener('change', function () { loadCourse(langSelect.value); });
+  loadCourse('python').catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

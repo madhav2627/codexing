@@ -1,0 +1,92 @@
+{% extends "app_shell.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_heading %}Admin Overview{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Platform Administration</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Manage problems, test cases, curriculum, students, and contests.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/admin/problems/new" class="cc-btn-primary text-xs">+ Add New Problem</a>
+      <a href="/admin/problems/import" class="cc-btn-secondary text-xs">Bulk Import</a>
+      <a href="/admin/contests" class="cc-btn-secondary text-xs">Contest Manager</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-1 p-4">
+      <p class="text-xs text-ink-muted">Registered Students</p>
+      <p id="adm-students" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+      <p id="adm-pending" class="mt-1 text-xs text-amber-500"></p>
+    </div>
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-2 p-4">
+      <p class="text-xs text-ink-muted">Published Problems</p>
+      <p id="adm-problems" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+      <p id="adm-drafts" class="mt-1 text-xs text-ink-faint"></p>
+    </div>
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-3 p-4">
+      <p class="text-xs text-ink-muted">Submissions Today</p>
+      <p id="adm-subs-today" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+      <p id="adm-acc-rate" class="mt-1 text-xs text-ink-faint"></p>
+    </div>
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-4 p-4">
+      <p class="text-xs text-ink-muted">Active Contests</p>
+      <p id="adm-contests" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+      <p id="adm-lessons" class="mt-1 text-xs text-ink-faint"></p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 cc-card p-5 space-y-2.5">
+      <h3 class="text-sm font-semibold text-ink mb-3">Management Shortcuts</h3>
+      <a href="/admin/problems" class="block rounded-md border border-line bg-canvas px-3.5 py-2.5 text-xs font-medium text-ink hover:border-line-strong">Problem Manager &rarr;</a>
+      <a href="/admin/test-cases" class="block rounded-md border border-line bg-canvas px-3.5 py-2.5 text-xs font-medium text-ink hover:border-line-strong">Test Case Manager &rarr;</a>
+      <a href="/admin/learn" class="block rounded-md border border-line bg-canvas px-3.5 py-2.5 text-xs font-medium text-ink hover:border-line-strong">Learning Content Manager &rarr;</a>
+      <a href="/admin/students" class="block rounded-md border border-line bg-canvas px-3.5 py-2.5 text-xs font-medium text-ink hover:border-line-strong">Student &amp; Invitation Management &rarr;</a>
+      <a href="/admin/analytics" class="block rounded-md border border-line bg-canvas px-3.5 py-2.5 text-xs font-medium text-ink hover:border-line-strong">Platform Analytics &rarr;</a>
+      <a href="/admin/settings" class="block rounded-md border border-line bg-canvas px-3.5 py-2.5 text-xs font-medium text-ink hover:border-line-strong">Platform Settings &amp; Compiler Health &rarr;</a>
+    </div>
+
+    <div class="lg:col-span-7 cc-card p-5">
+      <h3 class="text-sm font-semibold text-ink mb-3">Recent Platform Submissions</h3>
+      <div id="adm-recent-subs" class="divide-y divide-line text-xs">
+        <p class="py-4 text-ink-faint">Loading...</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  try {
+    var res = await CC.api('/api/admin/overview');
+    var s = res.stats;
+    document.getElementById('adm-students').textContent = s.total_students;
+    document.getElementById('adm-pending').textContent = s.pending_approvals > 0 ? (s.pending_approvals + ' awaiting approval') : 'All approvals clear';
+    document.getElementById('adm-problems').textContent = s.published_problems;
+    document.getElementById('adm-drafts').textContent = s.draft_problems + ' draft · ' + s.archived_problems + ' archived';
+    document.getElementById('adm-subs-today').textContent = s.submissions_today;
+    document.getElementById('adm-acc-rate').textContent = s.acceptance_rate + '% overall acceptance (' + s.total_submissions + ' total)';
+    document.getElementById('adm-contests').textContent = s.active_contests;
+    document.getElementById('adm-lessons').textContent = s.upcoming_contests + ' upcoming · ' + s.published_lessons + ' lessons';
+
+    var listEl = document.getElementById('adm-recent-subs');
+    listEl.innerHTML = (res.recent_submissions || []).map(function (item) {
+      return (
+        '<div class="py-2.5 flex items-center justify-between gap-2">' +
+        '<div><p class="font-medium text-ink">' + CC.escapeHtml(item.user_name) + ' &rarr; ' + CC.escapeHtml(item.problem_title) + '</p>' +
+        '<p class="text-[11px] text-ink-faint">' + CC.formatRelative(item.created_at) + '</p></div>' +
+        CC.statusBadge(item.status) + '</div>'
+      );
+    }).join('') || '<p class="py-6 text-center text-ink-faint">No submissions recorded yet.</p>';
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

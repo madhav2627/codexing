@@ -1,0 +1,278 @@
+{% extends "app_shell.html" %}
+{% block title %}Community{% endblock %}
+{% block page_heading %}Community{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Friends &amp; Discussions</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Follow your crew's milestones, ask questions, and discuss approaches without spoiling hidden test cases.</p>
+    </div>
+    <button id="new-disc-open" type="button" class="cc-btn-primary text-xs self-start">+ New Discussion</button>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Discussions Column -->
+    <div class="lg:col-span-7 space-y-4">
+      <div class="cc-card p-3 flex flex-wrap items-center gap-2">
+        <input id="disc-search" type="search" class="cc-input flex-1 min-w-[180px]" placeholder="Search discussions..." />
+        <select id="disc-cat-filter" class="cc-select">
+          <option value="">All Categories</option>
+          <option value="general">General</option>
+          <option value="problem_help">Problem Help</option>
+          <option value="approach">Approaches</option>
+          <option value="hint">Hints</option>
+        </select>
+      </div>
+
+      <div id="discussions-list" class="space-y-2.5">
+        <div class="cc-card p-8 text-center text-xs text-ink-faint">Loading discussions...</div>
+      </div>
+    </div>
+
+    <!-- Friends Activity Feed Column -->
+    <div class="lg:col-span-5 cc-card p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-ink">Friends Activity Feed</h3>
+        <select id="feed-filter" class="cc-select py-1 px-2 text-xs">
+          <option value="">All Activity</option>
+          <option value="problem_solved">Problems Solved</option>
+          <option value="lesson_completed">Modules Completed</option>
+          <option value="achievement_unlocked">Achievements</option>
+          <option value="contest_completed">Contests</option>
+        </select>
+      </div>
+      <div id="activity-feed-list" class="divide-y divide-line text-xs">
+        <p class="py-6 text-center text-ink-faint">Loading activity feed...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Discussion Modal -->
+<div id="disc-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-lg w-full p-5">
+    <h3 class="text-base font-semibold text-ink">Start a Discussion</h3>
+    <p class="mt-1 text-xs text-ink-muted">Share questions, hints, or approaches. Never post official reference solutions or hidden test outputs.</p>
+    <form id="create-disc-form" class="mt-4 space-y-3">
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Category</label>
+        <select id="new-disc-cat" class="cc-select w-full">
+          <option value="general">General</option>
+          <option value="problem_help">Problem Help</option>
+          <option value="approach">Approach Discussion</option>
+          <option value="hint">Hint</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Linked Problem Slug (optional)</label>
+        <input id="new-disc-prob" type="text" class="cc-input" placeholder="e.g. two-sum" />
+      </div>
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Title</label>
+        <input id="new-disc-title" type="text" required class="cc-input" placeholder="Clear summary of your topic" />
+      </div>
+      <div>
+        <label class="block text-xs text-ink-muted mb-1">Message</label>
+        <textarea id="new-disc-body" rows="4" required class="cc-input" placeholder="Write your question or explanation..."></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="disc-cancel" type="button" class="cc-btn-secondary text-xs">Cancel</button>
+        <button type="submit" class="cc-btn-primary text-xs">Post Discussion</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Discussion Thread Modal -->
+<div id="thread-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-line flex items-center justify-between gap-3">
+      <h3 id="thread-title" class="text-sm font-semibold text-ink truncate">Discussion</h3>
+      <button id="thread-close" type="button" class="cc-btn-ghost p-1">&times;</button>
+    </div>
+    <div id="thread-body" class="flex-1 overflow-y-auto p-5 space-y-4 text-sm"></div>
+    <form id="thread-comment-form" class="p-4 border-t border-line bg-elevated/40 flex gap-2">
+      <input id="thread-comment-input" type="text" required class="cc-input flex-1 text-xs" placeholder="Write a comment..." />
+      <button type="submit" class="cc-btn-primary text-xs">Reply</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var isAdmin = {{ 'true' if current_user and current_user.is_admin_or_host else 'false' }};
+  var activeThreadId = null;
+
+  async function loadFeed() {
+    var fType = document.getElementById('feed-filter').value;
+    var res = await CC.api('/api/community/feed' + (fType ? ('?type=' + encodeURIComponent(fType)) : ''));
+    var el = document.getElementById('activity-feed-list');
+    var items = res.feed || [];
+    if (!items.length) {
+      el.innerHTML = '<p class="py-6 text-center text-ink-faint">No friend activity yet.</p>';
+      return;
+    }
+    el.innerHTML = items.map(function (item) {
+      return (
+        '<a href="' + CC.escapeHtml(item.link || '#') + '" class="block py-3 hover:bg-elevated/40 px-1 rounded">' +
+        '<p class="font-medium text-ink">' + CC.escapeHtml(item.title) + '</p>' +
+        '<p class="mt-0.5 text-ink-muted">' + CC.escapeHtml(item.description) + '</p>' +
+        '<p class="mt-1 text-[10px] text-ink-faint">' + CC.formatRelative(item.created_at) + '</p>' +
+        '</a>'
+      );
+    }).join('');
+  }
+
+  async function loadDiscussions() {
+    var qs = new URLSearchParams({
+      search: document.getElementById('disc-search').value.trim(),
+      category: document.getElementById('disc-cat-filter').value,
+    });
+    var res = await CC.api('/api/community/discussions?' + qs.toString());
+    var listEl = document.getElementById('discussions-list');
+    var items = res.discussions || [];
+    if (!items.length) {
+      listEl.innerHTML = '<div class="cc-card p-8 text-center text-xs text-ink-faint">No discussions found. Start one above!</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(function (d) {
+      return (
+        '<div class="cc-card p-4 hover:border-line-strong transition-colors">' +
+        '<div class="flex items-start justify-between gap-3">' +
+        '<div class="min-w-0 flex-1">' +
+        '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
+        (d.is_pinned ? '<span class="cc-badge-accent">Pinned</span>' : '') +
+        (d.is_locked ? '<span class="cc-badge-neutral">Locked</span>' : '') +
+        '<span class="cc-badge-neutral">' + CC.escapeHtml(d.category.replace('_', ' ')) + '</span>' +
+        (d.problem ? '<a href="/problems/' + CC.escapeHtml(d.problem.slug) + '" class="text-[11px] text-accent hover:underline">' + CC.escapeHtml(d.problem.title) + '</a>' : '') +
+        '</div>' +
+        '<button type="button" data-open-thread="' + d.id + '" class="open-thread-btn text-left text-sm font-semibold text-ink hover:text-accent">' + CC.escapeHtml(d.title) + '</button>' +
+        '<p class="mt-1 text-xs text-ink-muted line-clamp-2">' + CC.escapeHtml(d.body) + '</p>' +
+        '<p class="mt-2 text-[11px] text-ink-faint">' + CC.escapeHtml(d.author ? d.author.full_name : '') + ' · ' + CC.formatRelative(d.created_at) + ' · ' + d.comment_count + ' replies</p>' +
+        '</div>' +
+        (isAdmin ? (
+          '<div class="flex flex-col gap-1 shrink-0">' +
+          '<button type="button" data-mod-pin="' + d.id + '" data-val="' + (!d.is_pinned) + '" class="cc-btn-ghost text-[11px] px-2 py-1">' + (d.is_pinned ? 'Unpin' : 'Pin') + '</button>' +
+          '<button type="button" data-mod-del="' + d.id + '" class="cc-btn-ghost text-[11px] px-2 py-1 text-rose-400">Remove</button>' +
+          '</div>'
+        ) : '') +
+        '</div></div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('.open-thread-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { openThread(parseInt(btn.getAttribute('data-open-thread'), 10)); });
+    });
+    listEl.querySelectorAll('[data-mod-pin]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        await CC.api('/api/community/discussions/' + btn.getAttribute('data-mod-pin') + '/moderate', {
+          method: 'PATCH',
+          body: { is_pinned: btn.getAttribute('data-val') === 'true' },
+        });
+        loadDiscussions();
+      });
+    });
+    listEl.querySelectorAll('[data-mod-del]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var ok = await CC.confirm({ title: 'Remove Discussion', message: 'Hide this discussion from the community?', danger: true, confirmLabel: 'Remove' });
+        if (!ok) return;
+        await CC.api('/api/community/discussions/' + btn.getAttribute('data-mod-del') + '/moderate', {
+          method: 'PATCH',
+          body: { is_deleted: true },
+        });
+        loadDiscussions();
+      });
+    });
+  }
+
+  async function openThread(id) {
+    activeThreadId = id;
+    var res = await CC.api('/api/community/discussions/' + id);
+    var d = res.discussion;
+    document.getElementById('thread-title').textContent = d.title;
+    var bodyEl = document.getElementById('thread-body');
+    var commentsHtml = (d.comments || []).map(function (c) {
+      return (
+        '<div class="rounded-md border border-line bg-canvas p-3 text-xs">' +
+        '<div class="flex items-center justify-between text-ink-faint mb-1">' +
+        '<span class="font-medium text-ink">' + CC.escapeHtml(c.author ? c.author.full_name : '') + '</span>' +
+        '<span>' + CC.formatRelative(c.created_at) + '</span></div>' +
+        '<p class="text-ink-muted whitespace-pre-line">' + CC.escapeHtml(c.body) + '</p>' +
+        '</div>'
+      );
+    }).join('') || '<p class="text-xs text-ink-faint">No replies yet.</p>';
+
+    bodyEl.innerHTML =
+      '<div class="pb-4 border-b border-line">' +
+      '<p class="text-xs text-ink-faint mb-2">Posted by ' + CC.escapeHtml(d.author ? d.author.full_name : '') + ' · ' + CC.formatDate(d.created_at) + '</p>' +
+      '<p class="text-sm text-ink whitespace-pre-line">' + CC.escapeHtml(d.body) + '</p>' +
+      '</div>' +
+      '<div class="space-y-2.5">' + commentsHtml + '</div>';
+
+    document.getElementById('thread-comment-form').classList.toggle('hidden', Boolean(d.is_locked));
+    document.getElementById('thread-modal').classList.remove('hidden');
+    document.getElementById('thread-modal').classList.add('flex');
+  }
+
+  document.getElementById('thread-close').addEventListener('click', function () {
+    document.getElementById('thread-modal').classList.add('hidden');
+    document.getElementById('thread-modal').classList.remove('flex');
+  });
+
+  document.getElementById('thread-comment-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!activeThreadId) return;
+    var inp = document.getElementById('thread-comment-input');
+    await CC.api('/api/community/discussions/' + activeThreadId + '/comments', {
+      method: 'POST',
+      body: { body: inp.value },
+    });
+    inp.value = '';
+    openThread(activeThreadId);
+    loadDiscussions();
+  });
+
+  var discModal = document.getElementById('disc-modal');
+  document.getElementById('new-disc-open').addEventListener('click', function () {
+    discModal.classList.remove('hidden');
+    discModal.classList.add('flex');
+  });
+  document.getElementById('disc-cancel').addEventListener('click', function () {
+    discModal.classList.add('hidden');
+    discModal.classList.remove('flex');
+  });
+  document.getElementById('create-disc-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      await CC.api('/api/community/discussions', {
+        method: 'POST',
+        body: {
+          category: document.getElementById('new-disc-cat').value,
+          problem_slug: document.getElementById('new-disc-prob').value.trim(),
+          title: document.getElementById('new-disc-title').value,
+          body: document.getElementById('new-disc-body').value,
+        },
+      });
+      discModal.classList.add('hidden');
+      discModal.classList.remove('flex');
+      document.getElementById('create-disc-form').reset();
+      CC.toast('Discussion posted.', 'success');
+      loadDiscussions();
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('feed-filter').addEventListener('change', loadFeed);
+  document.getElementById('disc-cat-filter').addEventListener('change', loadDiscussions);
+  document.getElementById('disc-search').addEventListener('input', loadDiscussions);
+
+  loadFeed();
+  loadDiscussions();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,229 @@
+{% extends "app_shell.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_heading %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+  <!-- Personalized Greeting -->
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 cc-animate-in">
+    <div>
+      <h2 id="dash-greeting" class="text-xl sm:text-2xl font-semibold tracking-tight text-ink">Welcome back.</h2>
+      <p id="dash-subtitle" class="mt-1 text-sm text-ink-muted">Ready to solve something today?</p>
+    </div>
+    <div id="dash-lang-pill" class="inline-flex items-center gap-2 self-start rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted shadow-xs">
+      <span class="cc-live-dot"></span>
+      <span>Active path: <strong id="dash-lang-name" class="text-ink">Python</strong></span>
+    </div>
+  </div>
+
+  <!-- 4 Compact Statistics -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-1 p-4">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-ink-muted">Problems Solved</p>
+        <svg class="w-4 h-4 text-emerald-500/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <p id="stat-solved" class="mt-2 text-2xl font-semibold text-ink tabular-nums">—</p>
+    </div>
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-2 p-4">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-ink-muted">Total XP</p>
+        <svg class="w-4 h-4 text-accent/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <p id="stat-xp" class="mt-2 text-2xl font-semibold text-ink tabular-nums">—</p>
+    </div>
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-3 p-4">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-ink-muted">Current Streak</p>
+        <svg class="w-4 h-4 text-amber-500/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+      </div>
+      <p id="stat-streak" class="mt-2 text-2xl font-semibold text-ink tabular-nums">—</p>
+    </div>
+    <div class="cc-card-interactive cc-spotlight cc-animate-in cc-stagger-4 p-4">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-ink-muted">Global Rank</p>
+        <svg class="w-4 h-4 text-indigo-400/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </div>
+      <p id="stat-rank" class="mt-2 text-2xl font-semibold text-ink tabular-nums">—</p>
+    </div>
+  </div>
+
+  <!-- Primary Two-Column Focus: Continue Learning + Daily Challenge -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 cc-animate-in cc-stagger-2">
+    <!-- Continue Learning -->
+    <div class="cc-card-interactive cc-spotlight p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium uppercase tracking-wider text-ink-faint">Continue Learning</span>
+          <span id="learn-progress-label" class="text-xs text-ink-muted tabular-nums">0 / 15 modules</span>
+        </div>
+        <h3 id="learn-module-title" class="mt-2.5 text-base font-semibold text-ink">
+          <span class="cc-skeleton inline-block h-5 w-52"></span>
+        </h3>
+        <p id="learn-module-summary" class="mt-1.5 text-sm text-ink-muted line-clamp-2">
+          <span class="cc-skeleton inline-block h-4 w-72"></span>
+        </p>
+        <div class="mt-4 h-1.5 w-full rounded-full bg-elevated overflow-hidden">
+          <div id="learn-progress-bar" class="h-full bg-accent transition-all duration-700 ease-out" style="width: 0%;"></div>
+        </div>
+      </div>
+      <div class="mt-5 flex items-center justify-between">
+        <a href="/learn" class="text-xs text-ink-muted hover:text-ink transition-colors">All modules &rarr;</a>
+        <a id="learn-continue-btn" href="/learn" class="cc-btn-primary text-xs">Continue Module</a>
+      </div>
+    </div>
+
+    <!-- Daily Challenge -->
+    <div class="cc-card-interactive cc-spotlight p-5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-ink-faint">
+            <span class="cc-live-dot"></span>
+            Daily Challenge
+          </span>
+          <div id="daily-badges" class="flex items-center gap-2"></div>
+        </div>
+        <h3 id="daily-title" class="mt-2.5 text-base font-semibold text-ink">
+          <span class="cc-skeleton inline-block h-5 w-44"></span>
+        </h3>
+        <p id="daily-meta" class="mt-1.5 text-sm text-ink-muted">
+          <span class="cc-skeleton inline-block h-4 w-56"></span>
+        </p>
+      </div>
+      <div class="mt-5 flex items-center justify-between gap-3">
+        <span id="daily-countdown" class="text-xs font-mono text-ink-faint tabular-nums"></span>
+        <a id="daily-start-btn" href="/daily-challenge" class="cc-btn-primary text-xs">Start Challenge</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secondary Compact Row: Recent Activity + Friends Leaderboard Preview -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 cc-animate-in cc-stagger-3">
+    <!-- Recent Activity -->
+    <div class="cc-card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-semibold text-ink">Recent Activity</h3>
+        <a href="/profile" class="text-xs text-ink-muted hover:text-ink transition-colors">Full history &rarr;</a>
+      </div>
+      <div id="dash-recent-activity" class="divide-y divide-line">
+        <div class="py-3 space-y-2.5">
+          <div class="cc-skeleton h-4 w-3/4"></div>
+          <div class="cc-skeleton h-4 w-1/2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Friends Leaderboard Preview -->
+    <div class="cc-card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-semibold text-ink">Leaderboard Preview</h3>
+        <a href="/leaderboard" class="text-xs text-ink-muted hover:text-ink transition-colors">Full rankings &rarr;</a>
+      </div>
+      <div id="dash-leaderboard-preview" class="divide-y divide-line">
+        <div class="py-3 space-y-2.5">
+          <div class="cc-skeleton h-4 w-2/3"></div>
+          <div class="cc-skeleton h-4 w-1/2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  try {
+    var data = await CC.api('/api/dashboard');
+    document.getElementById('dash-greeting').textContent = data.greeting;
+    document.getElementById('dash-subtitle').textContent = data.subtitle;
+    if (data.user && data.user.preferred_language) {
+      document.getElementById('dash-lang-name').textContent = data.user.preferred_language.name;
+    }
+
+    CC.animateNumber(document.getElementById('stat-solved'), data.stats.problems_solved, '');
+    CC.animateNumber(document.getElementById('stat-xp'), data.stats.total_xp, ' XP');
+    CC.animateNumber(document.getElementById('stat-streak'), data.stats.current_streak, 'd');
+    document.getElementById('stat-rank').textContent = '#' + data.stats.global_rank;
+
+    var cl = data.continue_learning;
+    var pct = cl.total_count ? Math.round((cl.completed_count / cl.total_count) * 100) : 0;
+    document.getElementById('learn-progress-label').textContent = cl.completed_count + ' / ' + cl.total_count + ' modules (' + pct + '%)';
+    setTimeout(function () {
+      document.getElementById('learn-progress-bar').style.width = pct + '%';
+    }, 60);
+    if (cl.next_lesson) {
+      document.getElementById('learn-module-title').textContent = 'Module ' + cl.next_lesson.module_number + ': ' + cl.next_lesson.title;
+      document.getElementById('learn-module-summary').textContent = cl.next_lesson.summary;
+      document.getElementById('learn-continue-btn').href = '/learn/' + cl.next_lesson.slug;
+    } else {
+      document.getElementById('learn-module-title').textContent = 'Explore Python Path';
+      document.getElementById('learn-module-summary').textContent = 'Interactive modules with examples, quizzes, and coding exercises.';
+    }
+
+    var dc = data.daily_challenge;
+    if (dc && dc.problem) {
+      document.getElementById('daily-title').textContent = dc.problem.title;
+      document.getElementById('daily-meta').textContent =
+        (dc.problem.category ? dc.problem.category.name : 'Coding Challenge') +
+        ' · ' + dc.problem.xp_reward + ' XP + ' + dc.bonus_xp + ' Daily Bonus XP';
+      document.getElementById('daily-badges').innerHTML =
+        CC.difficultyBadge(dc.problem.difficulty) +
+        (dc.completed ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Completed</span>' : '');
+      document.getElementById('daily-start-btn').href = '/problems/' + dc.problem.slug;
+      document.getElementById('daily-start-btn').textContent = dc.completed ? 'Review Solution' : 'Start Challenge';
+
+      var sec = dc.seconds_remaining || 0;
+      function updateTimer() {
+        var h = Math.floor(sec / 3600);
+        var m = Math.floor((sec % 3600) / 60);
+        var s = sec % 60;
+        document.getElementById('daily-countdown').textContent =
+          'Resets in ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        if (sec > 0) sec -= 1;
+      }
+      updateTimer();
+      setInterval(updateTimer, 1000);
+    }
+
+    var actEl = document.getElementById('dash-recent-activity');
+    if (!data.recent_activity.length) {
+      actEl.innerHTML = '<p class="py-5 text-xs text-ink-faint text-center">No submissions yet. Solve your first problem to start tracking progress.</p>';
+    } else {
+      actEl.innerHTML = data.recent_activity.map(function (a) {
+        return (
+          '<a href="/problems/' + CC.escapeHtml(a.problem_slug) + '" class="flex items-center justify-between py-2.5 gap-3 hover:bg-elevated/50 px-2 -mx-2 rounded-md transition-colors">' +
+          '<div class="min-w-0">' +
+          '<p class="text-sm font-medium text-ink truncate">' + CC.escapeHtml(a.problem_title) + '</p>' +
+          '<p class="text-xs text-ink-faint">' + CC.formatRelative(a.created_at) + '</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-2 shrink-0">' +
+          (a.xp_awarded > 0 ? '<span class="text-xs font-medium text-emerald-500 tabular-nums">+' + a.xp_awarded + ' XP</span>' : '') +
+          CC.statusBadge(a.status) +
+          '</div></a>'
+        );
+      }).join('');
+    }
+
+    var lbEl = document.getElementById('dash-leaderboard-preview');
+    lbEl.innerHTML = (data.leaderboard_preview || []).map(function (row) {
+      return (
+        '<a href="/users/' + row.user_id + '" class="flex items-center justify-between py-2.5 gap-3 hover:bg-elevated/50 px-2 -mx-2 rounded-md transition-colors">' +
+        '<div class="flex items-center gap-2.5 min-w-0">' +
+        '<span class="w-5 text-xs font-mono text-ink-faint tabular-nums">#' + row.rank + '</span>' +
+        '<span class="h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0 shadow-xs" style="background:' + CC.escapeHtml(row.avatar_color) + '">' + CC.escapeHtml(row.initials) + '</span>' +
+        '<span class="text-sm font-medium text-ink truncate">' + CC.escapeHtml(row.full_name) + '</span>' +
+        (row.is_demo ? '<span class="cc-badge-neutral text-[10px]">Demo</span>' : '') +
+        '</div>' +
+        '<div class="flex items-center gap-3 text-xs text-ink-muted shrink-0 tabular-nums">' +
+        '<span>' + row.problems_solved + ' solved</span>' +
+        '<span class="font-medium text-ink">' + row.xp + ' XP</span>' +
+        '</div></a>'
+      );
+    }).join('');
+  } catch (err) {
+    CC.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

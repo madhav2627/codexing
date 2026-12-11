@@ -1,0 +1,156 @@
+{% extends "app_shell.html" %}
+{% block title %}Admin Settings{% endblock %}
+{% block page_heading %}Platform Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+  <!-- Compiler Backend Status -->
+  <div class="cc-card p-6 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-semibold text-ink">Code Execution Backend</h2>
+        <p class="text-xs text-ink-muted">Displays active compiler integration status (Judge0 CE or local sandbox).</p>
+      </div>
+      <button id="check-compiler-btn" type="button" class="cc-btn-secondary text-xs">Check Health</button>
+    </div>
+    <div id="compiler-health-box" class="rounded border border-line bg-canvas p-3 text-xs text-ink-muted">Checking compiler status...</div>
+  </div>
+
+  <!-- Host Platform Settings -->
+  <form id="adm-settings-form" class="cc-card p-6 space-y-4">
+    <div>
+      <h2 class="text-base font-semibold text-ink">Platform Configuration</h2>
+      <p class="text-xs text-ink-muted">
+        {% if current_user and current_user.is_host %}
+          Manage community access mode, default XP rewards, and today's Daily Challenge.
+        {% else %}
+          Only the platform HOST can modify global settings.
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+      <div>
+        <label class="block text-ink-muted mb-1">Registration Access Mode</label>
+        <select id="as-reg-mode" class="cc-select w-full">
+          <option value="invite_or_approval">Invite Code OR Admin Approval</option>
+          <option value="invite_only">Invite Code Required</option>
+          <option value="approval_required">Admin Approval Required</option>
+          <option value="open">Open Registration</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Today's Daily Challenge Problem</label>
+        <select id="as-daily-prob" class="cc-select w-full"></select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+      <div>
+        <label class="block text-ink-muted mb-1">Easy XP</label>
+        <input id="as-easy" type="number" class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Medium XP</label>
+        <input id="as-med" type="number" class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Hard XP</label>
+        <input id="as-hard" type="number" class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Daily Bonus XP</label>
+        <input id="as-bonus" type="number" class="cc-input" />
+      </div>
+    </div>
+
+    {% if current_user and current_user.is_host %}
+    <div class="flex justify-end">
+      <button type="submit" class="cc-btn-primary text-xs">Save Platform Settings</button>
+    </div>
+    {% endif %}
+  </form>
+
+  <!-- Broadcast Announcement -->
+  <form id="adm-announce-form" class="cc-card p-6 space-y-4">
+    <div>
+      <h2 class="text-base font-semibold text-ink">Broadcast Announcement</h2>
+      <p class="text-xs text-ink-muted">Send an in-app notification to all active members.</p>
+    </div>
+    <input id="ann-title" type="text" required class="cc-input text-xs" placeholder="Announcement title" />
+    <textarea id="ann-msg" rows="2" required class="cc-input text-xs" placeholder="Message body..."></textarea>
+    <div class="flex justify-end">
+      <button type="submit" class="cc-btn-secondary text-xs">Send Announcement</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  async function checkCompiler() {
+    var box = document.getElementById('compiler-health-box');
+    var res = await CC.api('/api/admin/compiler-health');
+    box.innerHTML =
+      '<p>Active Execution Engine: <strong class="text-ink font-mono">' + CC.escapeHtml(res.active_mode) + '</strong></p>' +
+      '<p class="mt-1">Judge0 CE Status: ' + CC.escapeHtml(res.judge0.message) + '</p>';
+  }
+  checkCompiler();
+  document.getElementById('check-compiler-btn').addEventListener('click', checkCompiler);
+
+  var [setRes, probsRes] = await Promise.all([
+    CC.api('/api/admin/settings'),
+    CC.api('/api/admin/problems?status=published'),
+  ]);
+  var s = setRes.settings;
+  document.getElementById('as-reg-mode').value = s.registration_mode;
+  document.getElementById('as-easy').value = s.default_easy_xp;
+  document.getElementById('as-med').value = s.default_medium_xp;
+  document.getElementById('as-hard').value = s.default_hard_xp;
+  document.getElementById('as-bonus').value = s.daily_bonus_xp;
+
+  var dailySel = document.getElementById('as-daily-prob');
+  dailySel.innerHTML = (probsRes.problems || []).map(function (p) {
+    return '<option value="' + p.id + '"' + (p.id === s.todays_daily_problem_id ? ' selected' : '') + '>' + CC.escapeHtml(p.title) + '</option>';
+  }).join('');
+
+  document.getElementById('adm-settings-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      var res = await CC.api('/api/admin/settings', {
+        method: 'PUT',
+        body: {
+          registration_mode: document.getElementById('as-reg-mode').value,
+          default_easy_xp: parseInt(document.getElementById('as-easy').value, 10),
+          default_medium_xp: parseInt(document.getElementById('as-med').value, 10),
+          default_hard_xp: parseInt(document.getElementById('as-hard').value, 10),
+          daily_bonus_xp: parseInt(document.getElementById('as-bonus').value, 10),
+          todays_daily_problem_id: parseInt(dailySel.value, 10),
+        },
+      });
+      CC.toast(res.message, 'success');
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('adm-announce-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    try {
+      var res = await CC.api('/api/admin/announcements', {
+        method: 'POST',
+        body: {
+          title: document.getElementById('ann-title').value,
+          message: document.getElementById('ann-msg').value,
+        },
+      });
+      document.getElementById('adm-announce-form').reset();
+      CC.toast(res.message, 'success');
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+});
+</script>
+{% endblock %}

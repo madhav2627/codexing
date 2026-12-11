@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{% block title %}Codexing{% endblock %} — Codexing</title>
+  <script>
+    (function () {
+      var userTheme = "{{ current_user.theme_preference if current_user else '' }}";
+      var saved = localStorage.getItem('cc_theme');
+      var theme = saved || userTheme || 'dark';
+      if (theme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+      if (!saved && userTheme) {
+        localStorage.setItem('cc_theme', userTheme);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-canvas text-ink font-sans antialiased min-h-screen selection:bg-accent/30">
+  {% block body %}{% endblock %}
+
+  <!-- Toast Container -->
+  <div id="cc-toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="cc-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="cc-card max-w-md w-full p-5 shadow-xl">
+      <h3 id="cc-confirm-title" class="text-base font-semibold text-ink">Confirm Action</h3>
+      <p id="cc-confirm-message" class="mt-2 text-sm text-ink-muted"></p>
+      <div class="mt-5 flex items-center justify-end gap-2.5">
+        <button id="cc-confirm-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button id="cc-confirm-ok" type="button" class="cc-btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/core.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

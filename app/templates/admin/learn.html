@@ -1,0 +1,189 @@
+{% extends "app_shell.html" %}
+{% block title %}Learning Content Manager{% endblock %}
+{% block page_heading %}Learning Content Manager{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Learning Content Manager</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Create, edit, publish, and organize interactive course modules.</p>
+    </div>
+    <button id="lcm-new-btn" type="button" class="cc-btn-primary text-xs self-start">+ Add Module</button>
+  </div>
+
+  <div id="lcm-list" class="space-y-2.5">
+    <div class="cc-card p-8 text-center text-xs text-ink-faint">Loading lessons...</div>
+  </div>
+</div>
+
+<!-- Lesson Modal -->
+<div id="lcm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+    <h3 id="lcm-modal-title" class="text-base font-semibold text-ink">Edit Module</h3>
+    <form id="lcm-form" class="mt-4 space-y-3 text-xs">
+      <input id="lcm-id" type="hidden" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Module #</label>
+          <input id="lcm-num" type="number" min="1" required class="cc-input" value="1" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-ink-muted mb-1">Title *</label>
+          <input id="lcm-title" type="text" required class="cc-input" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Language</label>
+          <select id="lcm-lang" class="cc-select w-full">
+            <option value="python">Python</option>
+            <option value="c">C</option>
+            <option value="cpp">C++</option>
+            <option value="java">Java</option>
+            <option value="javascript">JavaScript</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">XP Reward</label>
+          <input id="lcm-xp" type="number" min="0" value="5" class="cc-input" />
+        </div>
+        <div class="flex items-end pb-2">
+          <label class="flex items-center gap-2 cursor-pointer"><input id="lcm-pub" type="checkbox" checked class="accent-blue-500" /> Published</label>
+        </div>
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Summary</label>
+        <input id="lcm-summary" type="text" class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Explanation Content</label>
+        <textarea id="lcm-expl" rows="5" class="cc-input"></textarea>
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Practice Exercise Prompt</label>
+        <input id="lcm-pprompt" type="text" class="cc-input" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Practice Starter Code</label>
+          <textarea id="lcm-pcode" rows="3" class="cc-input font-mono"></textarea>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Expected Output</label>
+          <textarea id="lcm-pout" rows="3" class="cc-input font-mono"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3">
+        <button id="lcm-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Module</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var listEl = document.getElementById('lcm-list');
+  var modal = document.getElementById('lcm-modal');
+  var lessonsCache = [];
+
+  async function load() {
+    var res = await CC.api('/api/admin/learn');
+    lessonsCache = res.lessons || [];
+    if (!lessonsCache.length) {
+      listEl.innerHTML = '<div class="cc-card p-8 text-center text-xs text-ink-faint">No lessons yet.</div>';
+      return;
+    }
+    listEl.innerHTML = lessonsCache.map(function (l) {
+      return (
+        '<div class="cc-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+        '<div>' +
+        '<div class="flex items-center gap-2">' +
+        '<span class="font-mono text-xs text-ink-faint">#' + String(l.module_number).padStart(2, '0') + '</span>' +
+        '<span class="text-sm font-semibold text-ink">' + CC.escapeHtml(l.title) + '</span>' +
+        '<span class="cc-badge-neutral">' + CC.escapeHtml(l.language) + '</span>' +
+        (l.is_published ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Published</span>' : '<span class="cc-badge bg-amber-500/10 text-amber-500 border-amber-500/20">Draft</span>') +
+        '</div>' +
+        '<p class="mt-1 text-xs text-ink-muted">' + CC.escapeHtml(l.summary) + '</p>' +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+        '<button type="button" data-edit="' + l.id + '" class="lcm-edit cc-btn-secondary text-xs">Edit</button>' +
+        '<button type="button" data-del="' + l.id + '" class="lcm-del cc-btn-ghost text-rose-400 text-xs">Delete</button>' +
+        '</div></div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('.lcm-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var l = lessonsCache.find(function (x) { return x.id === parseInt(btn.getAttribute('data-edit'), 10); });
+        if (!l) return;
+        document.getElementById('lcm-modal-title').textContent = 'Edit Module';
+        document.getElementById('lcm-id').value = l.id;
+        document.getElementById('lcm-num').value = l.module_number;
+        document.getElementById('lcm-title').value = l.title;
+        document.getElementById('lcm-lang').value = l.language || 'python';
+        document.getElementById('lcm-xp').value = l.xp_reward;
+        document.getElementById('lcm-pub').checked = l.is_published;
+        document.getElementById('lcm-summary').value = l.summary || '';
+        document.getElementById('lcm-expl').value = l.explanation_markdown || '';
+        document.getElementById('lcm-pprompt').value = l.practice_prompt || '';
+        document.getElementById('lcm-pcode').value = l.practice_starter_code || '';
+        document.getElementById('lcm-pout').value = l.practice_expected_output || '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+    });
+
+    listEl.querySelectorAll('.lcm-del').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var ok = await CC.confirm({ title: 'Delete Module', message: 'Remove this learning module?', danger: true, confirmLabel: 'Delete' });
+        if (!ok) return;
+        await CC.api('/api/admin/learn/' + btn.getAttribute('data-del'), { method: 'DELETE' });
+        CC.toast('Module deleted.', 'success');
+        load();
+      });
+    });
+  }
+
+  document.getElementById('lcm-new-btn').addEventListener('click', function () {
+    document.getElementById('lcm-form').reset();
+    document.getElementById('lcm-id').value = '';
+    document.getElementById('lcm-num').value = lessonsCache.length + 1;
+    document.getElementById('lcm-modal-title').textContent = 'Add New Module';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  });
+  document.getElementById('lcm-cancel').addEventListener('click', function () {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  });
+  document.getElementById('lcm-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var id = document.getElementById('lcm-id').value;
+    var payload = {
+      module_number: parseInt(document.getElementById('lcm-num').value, 10),
+      title: document.getElementById('lcm-title').value,
+      language: document.getElementById('lcm-lang').value,
+      xp_reward: parseInt(document.getElementById('lcm-xp').value, 10) || 5,
+      is_published: document.getElementById('lcm-pub').checked,
+      summary: document.getElementById('lcm-summary').value,
+      explanation_markdown: document.getElementById('lcm-expl').value,
+      practice_prompt: document.getElementById('lcm-pprompt').value,
+      practice_starter_code: document.getElementById('lcm-pcode').value,
+      practice_expected_output: document.getElementById('lcm-pout').value,
+    };
+    if (id) await CC.api('/api/admin/learn/' + id, { method: 'PUT', body: payload });
+    else await CC.api('/api/admin/learn', { method: 'POST', body: payload });
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    CC.toast('Module saved.', 'success');
+    load();
+  });
+
+  load().catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

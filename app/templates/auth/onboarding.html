@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Select Language{% endblock %}
+{% block body %}
+<div class="min-h-screen flex items-center justify-center px-4 py-10 bg-canvas">
+  <div class="cc-card max-w-xl w-full p-6 sm:p-8">
+    <span class="cc-badge-accent">Step 1 of 1 &middot; Onboarding</span>
+    <h1 class="mt-3 text-xl font-semibold text-ink">What programming language would you like to learn?</h1>
+    <p class="mt-1.5 text-sm text-ink-muted">You can switch or add more languages anytime in Settings.</p>
+
+    <div id="lang-options" class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="col-span-full py-6 text-center text-sm text-ink-faint">Loading supported languages...</div>
+    </div>
+
+    <div class="mt-6 flex items-center justify-end">
+      <button id="onboarding-continue" type="button" class="cc-btn-primary px-5" disabled>Continue to Dashboard</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var grid = document.getElementById('lang-options');
+  var btn = document.getElementById('onboarding-continue');
+  var selectedSlug = 'python';
+
+  try {
+    var res = await CC.api('/api/languages');
+    var langs = res.languages || [];
+    grid.innerHTML = langs.map(function (l) {
+      var isRec = l.is_recommended;
+      if (isRec) selectedSlug = l.slug;
+      return (
+        '<button type="button" data-lang="' + CC.escapeHtml(l.slug) + '" ' +
+        'class="lang-card text-left rounded-lg border p-4 transition-colors ' +
+        (isRec ? 'border-accent bg-accent-subtle' : 'border-line bg-canvas hover:border-line-strong') + '">' +
+        '<div class="flex items-center justify-between gap-2">' +
+        '<span class="font-medium text-sm text-ink">' + CC.escapeHtml(l.name) + '</span>' +
+        (isRec ? '<span class="cc-badge-accent">Recommended</span>' : (!l.has_curriculum ? '<span class="cc-badge-neutral">IDE Ready</span>' : '')) +
+        '</div>' +
+        '<p class="mt-1 text-xs text-ink-muted">' +
+        (l.has_curriculum ? 'Complete 15-module course + coding problems.' : 'Supported in compiler; full curriculum coming soon.') +
+        '</p></button>'
+      );
+    }).join('');
+
+    btn.disabled = false;
+    grid.querySelectorAll('.lang-card').forEach(function (card) {
+      card.addEventListener('click', function () {
+        selectedSlug = card.getAttribute('data-lang');
+        grid.querySelectorAll('.lang-card').forEach(function (c) {
+          c.classList.remove('border-accent', 'bg-accent-subtle');
+          c.classList.add('border-line', 'bg-canvas');
+        });
+        card.classList.remove('border-line', 'bg-canvas');
+        card.classList.add('border-accent', 'bg-accent-subtle');
+      });
+    });
+  } catch (err) {
+    grid.innerHTML = '<div class="col-span-full text-sm text-rose-400">' + CC.escapeHtml(err.message) + '</div>';
+  }
+
+  btn.addEventListener('click', async function () {
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+    try {
+      var res = await CC.api('/api/auth/onboarding', { method: 'POST', body: { language: selectedSlug } });
+      window.location.href = res.next_route || '/dashboard';
+    } catch (err) {
+      CC.toast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Continue to Dashboard';
+    }
+  });
+});
+</script>
+{% endblock %}

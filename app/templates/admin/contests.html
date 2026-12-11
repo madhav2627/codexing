@@ -1,0 +1,223 @@
+{% extends "app_shell.html" %}
+{% block title %}Contest Manager{% endblock %}
+{% block page_heading %}Contest Manager{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Contest Manager</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Create, schedule, start/end coding contests, assign problems, and review participants.</p>
+    </div>
+    <button id="cm-new-btn" type="button" class="cc-btn-primary text-xs self-start">+ Create Contest</button>
+  </div>
+
+  <div id="cm-list" class="space-y-3">
+    <div class="cc-card p-8 text-center text-xs text-ink-faint">Loading contests...</div>
+  </div>
+</div>
+
+<!-- Create / Edit Contest Modal -->
+<div id="cm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+    <h3 id="cm-modal-title" class="text-base font-semibold text-ink">Create Contest</h3>
+    <form id="cm-form" class="mt-4 space-y-4 text-xs">
+      <input id="cm-id" type="hidden" />
+      <div>
+        <label class="block text-ink-muted mb-1">Contest Title *</label>
+        <input id="cm-title" type="text" required class="cc-input" placeholder="Weekly Coding Sprint #2" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Description</label>
+        <textarea id="cm-desc" rows="2" class="cc-input"></textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Start Date &amp; Time (UTC) *</label>
+          <input id="cm-start" type="datetime-local" required class="cc-input" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">End Date &amp; Time (UTC) *</label>
+          <input id="cm-end" type="datetime-local" required class="cc-input" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-ink-muted mb-2">Select Contest Problems</label>
+        <div id="cm-problems-picker" class="max-h-48 overflow-y-auto rounded border border-line bg-canvas p-2.5 space-y-1.5"></div>
+      </div>
+
+      <label class="flex items-center gap-2"><input id="cm-notify" type="checkbox" class="accent-blue-500" /> Send contest notification to all students</label>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cm-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Contest</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Participants Modal -->
+<div id="cm-part-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-md w-full p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-semibold text-ink">Registered Participants</h3>
+      <button id="cm-part-close" type="button" class="cc-btn-ghost p-1">&times;</button>
+    </div>
+    <div id="cm-part-list" class="max-h-72 overflow-y-auto divide-y divide-line text-xs"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async function () {
+  var listEl = document.getElementById('cm-list');
+  var modal = document.getElementById('cm-modal');
+  var contestsCache = [];
+  var allProblems = [];
+
+  var pRes = await CC.api('/api/admin/problems?status=published');
+  allProblems = pRes.problems || [];
+
+  function renderPicker(selectedIds) {
+    var set = new Set(selectedIds || []);
+    document.getElementById('cm-problems-picker').innerHTML = allProblems.map(function (p) {
+      return (
+        '<label class="flex items-center justify-between gap-2 px-2 py-1 rounded hover:bg-elevated cursor-pointer">' +
+        '<span class="flex items-center gap-2"><input type="checkbox" class="cm-prob-cb accent-blue-500" value="' + p.id + '"' + (set.has(p.id) ? ' checked' : '') + ' />' +
+        '<span class="text-ink">' + CC.escapeHtml(p.title) + '</span></span>' +
+        CC.difficultyBadge(p.difficulty) +
+        '</label>'
+      );
+    }).join('');
+  }
+
+  async function load() {
+    var res = await CC.api('/api/admin/contests');
+    contestsCache = res.contests || [];
+    if (!contestsCache.length) {
+      listEl.innerHTML = '<div class="cc-card p-8 text-center text-xs text-ink-faint">No contests created yet.</div>';
+      return;
+    }
+    listEl.innerHTML = contestsCache.map(function (c) {
+      return (
+        '<div class="cc-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+        '<div>' +
+        '<div class="flex items-center gap-2 mb-1">' +
+        '<span class="cc-badge-neutral uppercase">' + CC.escapeHtml(c.status) + '</span>' +
+        '<span class="text-xs text-ink-faint">' + c.problem_count + ' problems · ' + c.participant_count + ' registered</span>' +
+        '</div>' +
+        '<h3 class="text-base font-semibold text-ink">' + CC.escapeHtml(c.title) + '</h3>' +
+        '<p class="text-xs text-ink-faint mt-1">' + CC.formatDate(c.start_time) + ' &rarr; ' + CC.formatDate(c.end_time) + '</p>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+        '<button type="button" data-part="' + c.id + '" class="cm-part cc-btn-secondary text-xs">Participants</button>' +
+        (c.status !== 'active' ? '<button type="button" data-act="' + c.id + '" data-val="start" class="cm-act cc-btn-secondary text-xs">Start Now</button>' : '') +
+        (c.status === 'active' ? '<button type="button" data-act="' + c.id + '" data-val="end" class="cm-act cc-btn-secondary text-xs">End Now</button>' : '') +
+        '<button type="button" data-edit="' + c.id + '" class="cm-edit cc-btn-ghost text-xs">Edit</button>' +
+        '<button type="button" data-del="' + c.id + '" class="cm-del cc-btn-ghost text-rose-400 text-xs">Delete</button>' +
+        '</div></div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('.cm-act').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        await CC.api('/api/admin/contests/' + b.getAttribute('data-act') + '/status', { method: 'PATCH', body: { action: b.getAttribute('data-val') } });
+        CC.toast('Contest status updated.', 'success');
+        load();
+      });
+    });
+
+    listEl.querySelectorAll('.cm-edit').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var c = contestsCache.find(function (x) { return x.id === parseInt(b.getAttribute('data-edit'), 10); });
+        if (!c) return;
+        document.getElementById('cm-modal-title').textContent = 'Edit Contest';
+        document.getElementById('cm-id').value = c.id;
+        document.getElementById('cm-title').value = c.title;
+        document.getElementById('cm-desc').value = c.description || '';
+        document.getElementById('cm-start').value = c.start_time.slice(0, 16);
+        document.getElementById('cm-end').value = c.end_time.slice(0, 16);
+        renderPicker((c.problems || []).map(function (p) { return p.id; }));
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+    });
+
+    listEl.querySelectorAll('.cm-del').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var ok = await CC.confirm({ title: 'Delete Contest', message: 'Delete this contest permanently?', danger: true, confirmLabel: 'Delete' });
+        if (!ok) return;
+        await CC.api('/api/admin/contests/' + b.getAttribute('data-del'), { method: 'DELETE' });
+        CC.toast('Contest deleted.', 'success');
+        load();
+      });
+    });
+
+    listEl.querySelectorAll('.cm-part').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var res = await CC.api('/api/admin/contests/' + b.getAttribute('data-part') + '/participants');
+        var list = document.getElementById('cm-part-list');
+        list.innerHTML = (res.participants || []).map(function (p) {
+          return '<div class="py-2 flex justify-between"><span class="text-ink font-medium">' + CC.escapeHtml(p.full_name) + '</span><span class="text-ink-faint">' + CC.escapeHtml(p.email) + '</span></div>';
+        }).join('') || '<p class="py-4 text-center text-ink-faint">No participants yet.</p>';
+        document.getElementById('cm-part-modal').classList.remove('hidden');
+        document.getElementById('cm-part-modal').classList.add('flex');
+      });
+    });
+  }
+
+  document.getElementById('cm-part-close').addEventListener('click', function () {
+    document.getElementById('cm-part-modal').classList.add('hidden');
+    document.getElementById('cm-part-modal').classList.remove('flex');
+  });
+
+  document.getElementById('cm-new-btn').addEventListener('click', function () {
+    document.getElementById('cm-form').reset();
+    document.getElementById('cm-id').value = '';
+    var now = new Date();
+    var end = new Date(now.getTime() + 2 * 3600 * 1000);
+    document.getElementById('cm-start').value = now.toISOString().slice(0, 16);
+    document.getElementById('cm-end').value = end.toISOString().slice(0, 16);
+    document.getElementById('cm-modal-title').textContent = 'Create Contest';
+    renderPicker([]);
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  });
+
+  document.getElementById('cm-cancel').addEventListener('click', function () {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  });
+
+  document.getElementById('cm-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var id = document.getElementById('cm-id').value;
+    var probs = Array.from(document.querySelectorAll('.cm-prob-cb:checked')).map(function (cb, idx) {
+      return { problem_id: parseInt(cb.value, 10), points: (idx + 1) * 100 };
+    });
+    var payload = {
+      title: document.getElementById('cm-title').value,
+      description: document.getElementById('cm-desc').value,
+      start_time: document.getElementById('cm-start').value,
+      end_time: document.getElementById('cm-end').value,
+      problems: probs,
+      notify_students: document.getElementById('cm-notify').checked,
+    };
+    try {
+      if (id) await CC.api('/api/admin/contests/' + id, { method: 'PUT', body: payload });
+      else await CC.api('/api/admin/contests', { method: 'POST', body: payload });
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      CC.toast('Contest saved.', 'success');
+      load();
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  load();
+});
+</script>
+{% endblock %}

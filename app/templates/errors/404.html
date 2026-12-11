@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found{% endblock %}
+{% block body %}
+<div class="min-h-screen flex items-center justify-center px-4 bg-canvas">
+  <div class="cc-card max-w-md w-full p-6 text-center">
+    <p class="font-mono text-xs text-accent">404</p>
+    <h1 class="mt-2 text-lg font-semibold text-ink">Page not found</h1>
+    <p class="mt-1.5 text-sm text-ink-muted">The page you are looking for does not exist or has been moved.</p>
+    <a href="/dashboard" class="cc-btn-primary mt-5">Return to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

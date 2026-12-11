@@ -1,0 +1,152 @@
+{% extends "app_shell.html" %}
+{% block title %}Bulk Import Problems{% endblock %}
+{% block page_heading %}Bulk Problem Import &amp; Export{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <a href="/admin/problems" class="cc-btn-secondary text-xs">&larr; Back to Problems</a>
+      <h2 class="text-lg font-semibold text-ink">Bulk Import Problems</h2>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/api/admin/problems/import/template?format=json" class="cc-btn-secondary text-xs">Download JSON Template</a>
+      <a href="/api/admin/problems/import/template?format=csv" class="cc-btn-secondary text-xs">Download CSV Template</a>
+      <a href="/api/admin/problems/export" class="cc-btn-secondary text-xs">Export All JSON</a>
+    </div>
+  </div>
+
+  <!-- Step 1: Upload / Paste -->
+  <div class="cc-card p-6 space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs font-medium text-ink-muted mb-1">Import Format</label>
+        <select id="imp-format" class="cc-select w-full">
+          <option value="json">JSON (supports full nested test cases &amp; reference solutions)</option>
+          <option value="csv">CSV (tabular fields)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-ink-muted mb-1">Choose File (.json or .csv)</label>
+        <input id="imp-file" type="file" accept=".json,.csv" class="cc-input text-xs py-1.5" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-ink-muted mb-1">Raw JSON / CSV Content</label>
+      <textarea id="imp-content" rows="10" class="cc-input font-mono text-xs" placeholder="Paste JSON or CSV here, or upload a file above..."></textarea>
+    </div>
+
+    <div class="flex justify-end gap-2">
+      <button id="imp-preview-btn" type="button" class="cc-btn-primary text-xs">Validate &amp; Preview Import</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Validation Preview & Confirm -->
+  <div id="imp-preview-card" class="hidden cc-card p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="text-sm font-semibold text-ink">Validation Preview</h3>
+        <p id="imp-summary" class="mt-0.5 text-xs text-ink-muted"></p>
+      </div>
+      <button id="imp-commit-btn" type="button" class="cc-btn-primary text-xs" disabled>Confirm &amp; Import Valid Problems</button>
+    </div>
+
+    <div class="overflow-x-auto border border-line rounded-md">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-line bg-elevated/50 text-ink-muted">
+            <th class="py-2.5 px-3">#</th>
+            <th class="py-2.5 px-3">Title</th>
+            <th class="py-2.5 px-3">Category / Diff</th>
+            <th class="py-2.5 px-3">Tests (Pub/Hid)</th>
+            <th class="py-2.5 px-3">Validation</th>
+          </tr>
+        </thead>
+        <tbody id="imp-preview-tbody" class="divide-y divide-line"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var fmtEl = document.getElementById('imp-format');
+  var fileEl = document.getElementById('imp-file');
+  var contentEl = document.getElementById('imp-content');
+  var previewCard = document.getElementById('imp-preview-card');
+  var commitBtn = document.getElementById('imp-commit-btn');
+  var validRecords = [];
+
+  fileEl.addEventListener('change', function () {
+    var f = fileEl.files && fileEl.files[0];
+    if (!f) return;
+    if (f.name.toLowerCase().endsWith('.csv')) fmtEl.value = 'csv';
+    else if (f.name.toLowerCase().endsWith('.json')) fmtEl.value = 'json';
+    var reader = new FileReader();
+    reader.onload = function (ev) { contentEl.value = ev.target.result; };
+    reader.readAsText(f);
+  });
+
+  document.getElementById('imp-preview-btn').addEventListener('click', async function () {
+    try {
+      var res = await CC.api('/api/admin/problems/import/preview', {
+        method: 'POST',
+        body: { format: fmtEl.value, content: contentEl.value },
+      });
+      var prev = res.preview;
+      previewCard.classList.remove('hidden');
+      document.getElementById('imp-summary').textContent =
+        prev.total + ' problem(s) parsed · ' + prev.valid_count + ' valid · ' + prev.error_count + ' with errors.';
+
+      validRecords = (prev.items || []).filter(function (it) { return it.valid; }).map(function (it) { return it.record; });
+      commitBtn.disabled = validRecords.length === 0;
+
+      document.getElementById('imp-preview-tbody').innerHTML = (prev.items || []).map(function (it) {
+        var msgs = [].concat(
+          (it.errors || []).map(function (e) { return '<p class="text-rose-400">Error: ' + CC.escapeHtml(e) + '</p>'; }),
+          (it.warnings || []).map(function (w) { return '<p class="text-amber-500">Note: ' + CC.escapeHtml(w) + '</p>'; })
+        ).join('');
+
+        return (
+          '<tr>' +
+          '<td class="py-2.5 px-3 font-mono text-ink-faint">' + it.index + '</td>' +
+          '<td class="py-2.5 px-3"><p class="font-medium text-ink">' + CC.escapeHtml(it.title) + '</p><p class="font-mono text-[10px] text-ink-faint">' + CC.escapeHtml(it.slug) + '</p></td>' +
+          '<td class="py-2.5 px-3">' + CC.escapeHtml(it.category) + ' · ' + CC.difficultyBadge(it.difficulty) + '</td>' +
+          '<td class="py-2.5 px-3 font-mono">' + it.public_cases_count + ' / ' + it.hidden_cases_count + '</td>' +
+          '<td class="py-2.5 px-3">' +
+          (it.valid ? '<span class="cc-badge bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Valid</span>' : '<span class="cc-badge-hard">Invalid</span>') +
+          (msgs ? '<div class="mt-1 space-y-0.5">' + msgs + '</div>' : '') +
+          '</td></tr>'
+        );
+      }).join('');
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+
+  commitBtn.addEventListener('click', async function () {
+    var ok = await CC.confirm({
+      title: 'Confirm Bulk Import',
+      message: 'Import ' + validRecords.length + ' validated problem(s) into the database?',
+      confirmLabel: 'Import Problems',
+    });
+    if (!ok) return;
+    commitBtn.disabled = true;
+    try {
+      var res = await CC.api('/api/admin/problems/import/commit', {
+        method: 'POST',
+        body: { records: validRecords },
+      });
+      CC.toast(res.message, 'success');
+      setTimeout(function () { window.location.href = '/admin/problems'; }, 900);
+    } catch (err) {
+      CC.toast(err.message, 'error');
+      commitBtn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

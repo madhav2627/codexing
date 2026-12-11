@@ -1,0 +1,66 @@
+{% extends "app_shell.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_heading %}Notification History{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-5">
+  <div class="flex items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Notifications</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Stay updated on daily challenges, contests, unlocked achievements, and announcements.</p>
+    </div>
+    <button id="notif-mark-all" type="button" class="cc-btn-secondary text-xs">Mark All Read</button>
+  </div>
+
+  <div id="notif-history-list" class="cc-card divide-y divide-line">
+    <p class="p-8 text-center text-xs text-ink-faint">Loading notifications...</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var listEl = document.getElementById('notif-history-list');
+
+  async function load() {
+    var res = await CC.api('/api/notifications');
+    var items = res.notifications || [];
+    if (!items.length) {
+      listEl.innerHTML = '<div class="p-10 text-center text-xs text-ink-faint">No notifications yet.</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(function (n) {
+      return (
+        '<div class="p-4 flex items-start justify-between gap-4 ' + (n.is_read ? 'opacity-70' : 'bg-accent-subtle/30') + '">' +
+        '<div class="min-w-0">' +
+        '<div class="flex items-center gap-2">' +
+        (!n.is_read ? '<span class="h-2 w-2 rounded-full bg-accent shrink-0"></span>' : '') +
+        '<a href="' + CC.escapeHtml(n.link || '#') + '" class="text-sm font-medium text-ink hover:text-accent">' + CC.escapeHtml(n.title) + '</a>' +
+        '</div>' +
+        '<p class="mt-1 text-xs text-ink-muted">' + CC.escapeHtml(n.message) + '</p>' +
+        '<p class="mt-1 text-[11px] text-ink-faint">' + CC.formatDate(n.created_at) + '</p>' +
+        '</div>' +
+        (!n.is_read ? '<button type="button" data-read-id="' + n.id + '" class="mark-one cc-btn-ghost text-xs shrink-0">Mark read</button>' : '') +
+        '</div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('.mark-one').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        await CC.api('/api/notifications/' + btn.getAttribute('data-read-id') + '/read', { method: 'POST' });
+        load();
+      });
+    });
+  }
+
+  document.getElementById('notif-mark-all').addEventListener('click', async function () {
+    await CC.api('/api/notifications/read-all', { method: 'POST' });
+    CC.toast('All notifications marked read.', 'success');
+    load();
+  });
+
+  load().catch(function (err) { CC.toast(err.message, 'error'); });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+databases:
+  - name: codexing-db
+    databaseName: codexing
+    user: codexing
+    plan: free
+
+services:
+  - type: web
+    name: codexing
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: sh -c "flask db upgrade && flask seed --no-demo-users && flask create-host && exec gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 run:app"
+    healthCheckPath: /healthz
+    envVars:
+      - key: FLASK_APP
+        value: run.py
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: codexing-db
+          property: connectionString
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: "false"
+      - key: COMPILER_PROVIDER
+        value: local_sandbox
+      - key: HOST_NAME
+        value: Madhav
+      - key: HOST_EMAIL
+        sync: false
+      - key: HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_INVITE_CODE
+        value: CREW-2026
+      - key: JUDGE0_API_URL
+        sync: false
+      - key: JUDGE0_API_KEY
+        sync: false

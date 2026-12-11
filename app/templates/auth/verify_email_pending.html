@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Verify Your Email{% endblock %}
+{% block body %}
+<div class="min-h-screen flex items-center justify-center px-4 bg-canvas">
+  <div class="cc-card max-w-md w-full p-6">
+    <h1 class="text-lg font-semibold text-ink">Verify your email address</h1>
+    <p class="mt-2 text-sm text-ink-muted">
+      We sent a verification link to <span class="font-medium text-ink">{{ current_user.email if current_user else '' }}</span>.
+      Verify your email before accessing the platform.
+    </p>
+    <div id="dev-link-box" class="hidden mt-4 rounded-md border border-accent/30 bg-accent-subtle p-3 text-xs">
+      <p class="font-medium text-accent">Development verification link:</p>
+      <a id="dev-link-anchor" href="#" class="mt-1 block text-accent underline break-all"></a>
+    </div>
+    <div class="mt-5 flex flex-wrap gap-2.5">
+      <button id="resend-btn" type="button" class="cc-btn-primary flex-1">Resend verification link</button>
+      <button id="logout-btn" type="button" class="cc-btn-secondary">Sign out</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var saved = sessionStorage.getItem('cc_dev_verify_url');
+  if (saved) {
+    document.getElementById('dev-link-anchor').href = saved;
+    document.getElementById('dev-link-anchor').textContent = saved;
+    document.getElementById('dev-link-box').classList.remove('hidden');
+  }
+  document.getElementById('resend-btn').addEventListener('click', async function () {
+    try {
+      var res = await CC.api('/api/auth/resend-verification', { method: 'POST', body: {} });
+      CC.toast(res.message || 'Verification sent.', 'success');
+      if (res.dev_verification_url) {
+        document.getElementById('dev-link-anchor').href = res.dev_verification_url;
+        document.getElementById('dev-link-anchor').textContent = res.dev_verification_url;
+        document.getElementById('dev-link-box').classList.remove('hidden');
+      }
+    } catch (err) {
+      CC.toast(err.message, 'error');
+    }
+  });
+  document.getElementById('logout-btn').addEventListener('click', async function () {
+    await CC.api('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/login';
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Email Verification{% endblock %}
+{% block body %}
+<div class="min-h-screen flex items-center justify-center px-4 bg-canvas">
+  <div class="cc-card max-w-md w-full p-6 text-center">
+    {% if verified %}
+      <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h1 class="mt-4 text-lg font-semibold text-ink">Email verified</h1>
+      <p class="mt-1.5 text-sm text-ink-muted">Your email address is confirmed. Continue to finish setting up your workspace.</p>
+      <a href="/onboarding" class="cc-btn-primary mt-5 w-full">Continue to onboarding</a>
+    {% else %}
+      <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/15 text-rose-500">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      </div>
+      <h1 class="mt-4 text-lg font-semibold text-ink">Verification failed</h1>
+      <p class="mt-1.5 text-sm text-ink-muted">{{ error or 'No valid verification token was provided.' }}</p>
+      <a href="/login" class="cc-btn-secondary mt-5 w-full">Back to sign in</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
