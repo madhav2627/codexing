@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (u.status === 'suspended' || u.status === 'pending_approval' || u.status === 'pending_verification') {
           actionBtns += '<button type="button" data-st-uid="' + u.id + '" data-st="active" class="sm-st-btn cc-btn-secondary text-xs py-1 px-2.5">' + (u.status === 'suspended' ? 'Reactivate' : 'Approve') + '</button> ';
         }
-        if u.status === 'active' && u.role !== 'HOST') {
+        if (u.status === 'active' && u.role !== 'HOST') {
           actionBtns += '<button type="button" data-st-uid="' + u.id + '" data-st="suspended" class="sm-st-btn cc-btn-ghost text-rose-400 text-xs py-1 px-2">Suspend</button>';
         }
       }
