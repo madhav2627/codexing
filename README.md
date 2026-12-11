@@ -136,3 +136,10 @@ To support **C, C++, Java, and JavaScript** alongside Python in production:
    - `COMPILER_PROVIDER=judge0`
    - `JUDGE0_API_URL=https://judge0-ce.p.rapidapi.com` *(or your Judge0 server URL)*
    - `JUDGE0_API_KEY=<your key>`
+
+### Enabling Password Reset & Verification Emails on Render
+Render Free Tier blocks outbound SMTP ports (`25`, `465`, `587`), so standard SMTP servers (like `smtp.gmail.com`) cannot connect on free instances. Codexing supports HTTPS email APIs out of the box:
+- **Option 1 (Resend or Brevo HTTPS API — works on Render Free Tier)**:
+  - Create a free API key at [Resend](https://resend.com) or [Brevo](https://www.brevo.com), and add `RESEND_API_KEY` (or `BREVO_API_KEY`) + `MAIL_FROM` in Render Environment Variables.
+- **Option 2 (Admin One-Time Reset Link — zero setup)**:
+  - Admins / Host can open **Admin Panel &rarr; Student Management** and click **Reset Link** next to any student to generate and copy a one-time 60-minute password reset link directly.

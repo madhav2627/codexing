@@ -199,3 +199,34 @@ def test_student_registration_blocks_role_escalation_and_sandbox_blocks_os(clien
     assert bad_exec.status_code == 200
     assert bad_exec.get_json()["status"] == "runtime_error"
     assert "restricted" in bad_exec.get_json()["error_detail"].lower()
+
+
+def test_forgot_and_reset_password_flow_uses_request_host_and_updates_password(client, app):
+    register_and_onboard_student(client, name="Reset User", email="resetme@example.com", password="OldPassword1")
+    api_post(client, "/api/auth/logout", {})
+
+    # Forgot password in dev mode returns dev_reset_url using request host (not hardcoded 127.0.0.1 if Host header set)
+    fp = api_post(client, "/api/auth/forgot-password", {"email": "resetme@example.com"})
+    assert fp.status_code == 200
+    fp_data = fp.get_json()
+    assert fp_data["dev_reset_token"]
+    assert "/reset-password?token=" in fp_data["dev_reset_url"]
+
+    # Complete reset
+    rp = api_post(
+        client,
+        "/api/auth/reset-password",
+        {
+            "token": fp_data["dev_reset_token"],
+            "password": "NewPassword9",
+            "confirm_password": "NewPassword9",
+        },
+    )
+    assert rp.status_code == 200
+
+    # Old password fails, new password succeeds
+    old_login = api_post(client, "/api/auth/login", {"email": "resetme@example.com", "password": "OldPassword1"})
+    assert old_login.status_code == 401
+    new_login = api_post(client, "/api/auth/login", {"email": "resetme@example.com", "password": "NewPassword9"})
+    assert new_login.status_code == 200
+

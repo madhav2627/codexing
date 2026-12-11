@@ -1,6 +1,6 @@
 from flask import Blueprint, current_app, g, jsonify, request
 
-from app.auth.email_service import send_password_reset_email, send_verification_email
+from app.auth.email_service import is_email_configured, send_password_reset_email, send_verification_email
 from app.auth.security import (
     attach_session_cookie,
     clear_session_cookie,
@@ -139,7 +139,7 @@ def register():
     if require_verify:
         raw_token = create_auth_token(user, "email_verify", expires_minutes=60 * 24)
         verify_url = send_verification_email(user, raw_token)
-        if not current_app.config.get("MAIL_SERVER") and current_app.config.get("FLASK_ENV") != "production":
+        if not is_email_configured() and current_app.config.get("FLASK_ENV") != "production":
             dev_verify_url = verify_url
             dev_verify_token = raw_token
 
@@ -211,7 +211,7 @@ def resend_verification():
     raw_token = create_auth_token(user, "email_verify", expires_minutes=60 * 24)
     verify_url = send_verification_email(user, raw_token)
     payload = {"message": "Verification link sent."}
-    if not current_app.config.get("MAIL_SERVER") and current_app.config.get("FLASK_ENV") != "production":
+    if not is_email_configured() and current_app.config.get("FLASK_ENV") != "production":
         payload["dev_verification_url"] = verify_url
         payload["dev_verification_token"] = raw_token
     return jsonify(payload)
@@ -255,13 +255,30 @@ def logout():
 def forgot_password():
     data = request.get_json(silent=True) or {}
     email = normalize_email(data.get("email") or "")
+    email_ready = is_email_configured()
+    is_prod = current_app.config.get("FLASK_ENV") == "production" and not current_app.config.get("TESTING")
+
+    if not email_ready and is_prod:
+        return jsonify(
+            {
+                "email_configured": False,
+                "message": (
+                    "Email delivery is not configured on this server yet. "
+                    "Please ask your platform administrator (HOST) to generate a one-time reset link in Student Management."
+                ),
+            }
+        )
+
     user = User.query.filter_by(email=email).first() if email else None
-    payload = {"message": "If an account exists for that email, a password reset link has been sent."}
+    payload = {
+        "email_configured": email_ready,
+        "message": "If an account exists for that email, a password reset link has been sent.",
+    }
 
     if user and user.status != "suspended":
         raw_token = create_auth_token(user, "password_reset", expires_minutes=60)
         reset_url = send_password_reset_email(user, raw_token)
-        if not current_app.config.get("MAIL_SERVER") and current_app.config.get("FLASK_ENV") != "production":
+        if not email_ready and not is_prod:
             payload["dev_reset_url"] = reset_url
             payload["dev_reset_token"] = raw_token
 

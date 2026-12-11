@@ -128,9 +128,14 @@ def test_host_admin_problem_import_student_suspension_and_rbac(client, app):
     assert api_patch(client, f"/api/admin/students/{stu['id']}/role", {"role": "HOST"}).status_code == 403
     assert api_put(client, "/api/admin/settings", {"registration_mode": "open"}).status_code == 403
 
-    # 5. HOST suspends Bob -> Bob cannot log in
+    # 5. HOST generates a one-time reset link for Bob, then suspends Bob -> Bob cannot log in
     api_post(client, "/api/auth/logout", {})
     login_user(client, "host@codexing.local", "ChangeMeHost123!")
+
+    reset_link_res = api_post(client, f"/api/admin/students/{stu['id']}/reset-link", {})
+    assert reset_link_res.status_code == 200
+    assert "/reset-password?token=" in reset_link_res.get_json()["reset_url"]
+
     susp = api_patch(client, f"/api/admin/students/{stu['id']}/status", {"status": "suspended"})
     assert susp.status_code == 200
 

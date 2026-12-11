@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, Response, g, jsonify, request
 from sqlalchemy import func
 
-from app.auth.security import require_roles, revoke_all_user_sessions
+from app.auth.email_service import get_app_base_url
+from app.auth.security import create_auth_token, require_roles, revoke_all_user_sessions
 from app.compiler.judge0 import Judge0Executor
 from app.compiler.service import evaluate_submission, get_active_compiler_mode
 from app.extensions import db
@@ -714,6 +715,22 @@ def host_update_user_role(user_id: int):
     target.role_id = role.id
     db.session.commit()
     return jsonify({"message": f"Updated {target.full_name}'s role to {role_name}.", "role": role_name})
+
+
+@admin_api.post("/students/<int:user_id>/reset-link")
+@require_roles("HOST", "ADMIN")
+def admin_generate_password_reset_link(user_id: int):
+    target = db.session.get(User, user_id)
+    if not target:
+        return jsonify({"error": "User not found."}), 404
+    if target.is_host and not g.current_user.is_host:
+        return jsonify({"error": "Only a HOST can generate a reset link for a HOST account."}), 403
+    if target.status == "suspended":
+        return jsonify({"error": "Cannot issue reset link for a suspended account."}), 400
+
+    raw_token = create_auth_token(target, "password_reset", expires_minutes=60)
+    reset_url = f"{get_app_base_url()}/reset-password?token={raw_token}"
+    return jsonify({"message": f"One-time reset link created for {target.full_name} (valid 60 mins).", "reset_url": reset_url})
 
 
 @admin_api.get("/invitations")

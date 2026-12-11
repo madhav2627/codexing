@@ -147,9 +147,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (u.status === 'suspended' || u.status === 'pending_approval' || u.status === 'pending_verification') {
           actionBtns += '<button type="button" data-st-uid="' + u.id + '" data-st="active" class="sm-st-btn cc-btn-secondary text-xs py-1 px-2.5">' + (u.status === 'suspended' ? 'Reactivate' : 'Approve') + '</button> ';
         }
-        if (u.status === 'active' && u.role !== 'HOST') {
+        if u.status === 'active' && u.role !== 'HOST') {
           actionBtns += '<button type="button" data-st-uid="' + u.id + '" data-st="suspended" class="sm-st-btn cc-btn-ghost text-rose-400 text-xs py-1 px-2">Suspend</button>';
         }
+      }
+      if (u.status !== 'suspended' && (isHost || u.role !== 'HOST')) {
+        actionBtns += ' <button type="button" data-reset-uid="' + u.id + '" class="sm-reset-btn cc-btn-ghost text-accent text-xs py-1 px-2">Reset Link</button>';
       }
 
       return (
@@ -177,6 +180,21 @@ document.addEventListener('DOMContentLoaded', function () {
         await CC.api('/api/admin/students/' + b.getAttribute('data-st-uid') + '/status', { method: 'PATCH', body: { status: nextSt } });
         CC.toast('Account updated.', 'success');
         loadStudents();
+      });
+    });
+
+    tbody.querySelectorAll('.sm-reset-btn').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        try {
+          var res = await CC.api('/api/admin/students/' + b.getAttribute('data-reset-uid') + '/reset-link', { method: 'POST', body: {} });
+          if (navigator.clipboard && res.reset_url) {
+            navigator.clipboard.writeText(res.reset_url).catch(function () {});
+          }
+          CC.toast('Reset link copied (valid 60 mins).', 'success');
+          window.prompt('Share this one-time password reset link (valid 60 minutes):', res.reset_url);
+        } catch (err) {
+          CC.toast(err.message, 'error');
+        }
       });
     });
 
