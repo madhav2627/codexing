@@ -195,3 +195,8 @@ def test_java_curriculum_and_admin_learning_sync(client):
     langs_after_del = client.get("/api/languages").get_json()["languages"]
     c_lang_after = next(l for l in langs_after_del if l["slug"] == "c")
     assert c_lang_after["has_curriculum"] is False
+
+    health = client.get("/api/admin/compiler-health")
+    assert health.status_code == 200
+    h_json = health.get_json()
+    assert h_json["local_runtimes"]["python"] is True

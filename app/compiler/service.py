@@ -68,70 +68,77 @@ def evaluate_submission(language, code: str, public_cases: list, hidden_cases: l
     error_message = ""
     engine = get_active_compiler_mode()
 
-    def _run_case(tc, case_type: str, idx: int):
+    def _run_cases_with(exec_fn):
         nonlocal passed_count, max_time_ms, max_memory_kb, overall_status, error_message, engine
-        tl = tc.time_limit or default_time_limit
-        ml = tc.memory_limit_kb or default_memory_kb
-        res = run_code(language, code, tc.input_data or "", time_limit=tl, memory_limit_kb=ml)
-        engine = res.engine
-        max_time_ms = max(max_time_ms, res.time_ms)
-        max_memory_kb = max(max_memory_kb, res.memory_kb)
 
-        if res.status == "completed":
-            matched = compare_outputs(res.stdout, tc.expected_output)
-            if matched:
-                passed_count += 1
-                case_status = "passed"
+        def _run_case(tc, case_type: str, idx: int):
+            nonlocal passed_count, max_time_ms, max_memory_kb, overall_status, error_message, engine
+            tl = tc.time_limit or default_time_limit
+            ml = tc.memory_limit_kb or default_memory_kb
+            res = exec_fn(tc.input_data or "", tl, ml)
+            engine = res.engine
+            max_time_ms = max(max_time_ms, res.time_ms)
+            max_memory_kb = max(max_memory_kb, res.memory_kb)
+
+            if res.status == "completed":
+                matched = compare_outputs(res.stdout, tc.expected_output)
+                if matched:
+                    passed_count += 1
+                    case_status = "passed"
+                else:
+                    case_status = "wrong_answer"
+                    if overall_status == "accepted":
+                        overall_status = "wrong_answer"
+                        error_message = (
+                            f"Wrong Answer on {'Sample' if case_type == 'public' else 'Hidden'} Test Case #{idx}."
+                        )
             else:
-                case_status = "wrong_answer"
+                case_status = res.status
                 if overall_status == "accepted":
-                    overall_status = "wrong_answer"
-                    error_message = (
-                        f"Wrong Answer on {'Sample' if case_type == 'public' else 'Hidden'} Test Case #{idx}."
-                    )
-        else:
-            case_status = res.status
-            if overall_status == "accepted":
-                overall_status = res.status
-                error_message = res.error_detail or res.stderr or res.compile_output or res.status
+                    overall_status = res.status
+                    error_message = res.error_detail or res.stderr or res.compile_output or res.status
 
-        if case_type == "public":
-            results.append(
-                {
-                    "case_type": "public",
-                    "index": idx,
-                    "passed": case_status == "passed",
-                    "status": case_status,
-                    "input_data": tc.input_data,
-                    "expected_output": tc.expected_output,
-                    "actual_output": res.stdout,
-                    "stderr": res.stderr or res.compile_output,
-                    "time_ms": res.time_ms,
-                }
-            )
-        else:
-            # Strict protection: never expose hidden test case input, expected output, or stdout!
-            results.append(
-                {
-                    "case_type": "hidden",
-                    "index": idx,
-                    "passed": case_status == "passed",
-                    "status": case_status,
-                    "time_ms": res.time_ms,
-                }
-            )
-        return res.status in ("compilation_error", "internal_error")
+            if case_type == "public":
+                results.append(
+                    {
+                        "case_type": "public",
+                        "index": idx,
+                        "passed": case_status == "passed",
+                        "status": case_status,
+                        "input_data": tc.input_data,
+                        "expected_output": tc.expected_output,
+                        "actual_output": res.stdout,
+                        "stderr": res.stderr or res.compile_output,
+                        "time_ms": res.time_ms,
+                    }
+                )
+            else:
+                # Strict protection: never expose hidden test case input, expected output, or stdout!
+                results.append(
+                    {
+                        "case_type": "hidden",
+                        "index": idx,
+                        "passed": case_status == "passed",
+                        "status": case_status,
+                        "time_ms": res.time_ms,
+                    }
+                )
+            return res.status in ("compilation_error", "internal_error")
 
-    for idx, tc in enumerate(public_cases, start=1):
-        should_stop = _run_case(tc, "public", idx)
-        if should_stop:
-            break
-
-    if overall_status not in ("compilation_error", "internal_error"):
-        for idx, tc in enumerate(hidden_cases, start=1):
-            should_stop = _run_case(tc, "hidden", idx)
-            if should_stop:
+        for idx, tc in enumerate(public_cases, start=1):
+            if _run_case(tc, "public", idx):
                 break
+
+        if overall_status not in ("compilation_error", "internal_error"):
+            for idx, tc in enumerate(hidden_cases, start=1):
+                if _run_case(tc, "hidden", idx):
+                    break
+
+    if engine == "local_sandbox":
+        with LocalSandboxExecutor().batch_session(language.slug, code) as batch_run:
+            _run_cases_with(lambda inp, tl, _ml: batch_run(stdin=inp, time_limit=tl))
+    else:
+        _run_cases_with(lambda inp, tl, ml: run_code(language, code, inp, time_limit=tl, memory_limit_kb=ml))
 
     if total_count == 0:
         overall_status = "internal_error"

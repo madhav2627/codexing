@@ -230,3 +230,119 @@ def test_forgot_and_reset_password_flow_uses_request_host_and_updates_password(c
     new_login = api_post(client, "/api/auth/login", {"email": "resetme@example.com", "password": "NewPassword9"})
     assert new_login.status_code == 200
 
+
+def test_java_and_javascript_local_sandbox_execution_and_problem_submit(client):
+    from app.compiler.local_sandbox import get_available_local_languages
+
+    runtimes = get_available_local_languages()
+    register_and_onboard_student(client, name="Java Coder", email="javacoder@example.com")
+
+    if runtimes["java"]:
+        # 1. Valid Java program with stdin in Practice IDE
+        ok_run = api_post(
+            client,
+            "/api/compiler/run",
+            {
+                "language": "java",
+                "code": (
+                    "import java.util.*;\n"
+                    "public class Main {\n"
+                    "    public static void main(String[] args) {\n"
+                    "        Scanner sc = new Scanner(System.in);\n"
+                    "        int x = sc.nextInt();\n"
+                    "        System.out.println(x * 3);\n"
+                    "    }\n"
+                    "}\n"
+                ),
+                "stdin": "7\n",
+            },
+        )
+        assert ok_run.status_code == 200
+        assert ok_run.get_json()["status"] == "completed"
+        assert ok_run.get_json()["stdout"].strip() == "21"
+
+        # 2. Invalid Java syntax reports compilation_error cleanly
+        bad_syntax = api_post(
+            client,
+            "/api/compiler/run",
+            {
+                "language": "java",
+                "code": "public class Main { public static void main(String[] args) { system.out.print(\"hi\") } }",
+            },
+        )
+        assert bad_syntax.status_code == 200
+        assert bad_syntax.get_json()["status"] == "compilation_error"
+
+        # 3. Restricted Java APIs rejected
+        blocked_java = api_post(
+            client,
+            "/api/compiler/run",
+            {
+                "language": "java",
+                "code": "public class Main { public static void main(String[] args) { System.out.println(System.getenv(\"SECRET_KEY\")); } }",
+            },
+        )
+        assert blocked_java.status_code == 200
+        assert blocked_java.get_json()["status"] == "runtime_error"
+        assert "restricted" in blocked_java.get_json()["error_detail"].lower()
+
+        # 4. Submitting Java solution against Prime Number public + hidden test cases passes (compile-once batch)
+        prime_java = (
+            "import java.util.*;\n"
+            "public class Main {\n"
+            "    public static void main(String[] args) {\n"
+            "        Scanner sc = new Scanner(System.in);\n"
+            "        int n = sc.nextInt();\n"
+            "        if (n <= 1) { System.out.println(\"Not Prime\"); return; }\n"
+            "        for (long d = 2; d * d <= n; d++) {\n"
+            "            if (n % d == 0) { System.out.println(\"Not Prime\"); return; }\n"
+            "        }\n"
+            "        System.out.println(\"Prime\");\n"
+            "    }\n"
+            "}\n"
+        )
+        sub = api_post(client, "/api/problems/prime-number/submit", {"language": "java", "code": prime_java})
+        assert sub.status_code == 200
+        assert sub.get_json()["submission"]["status"] == "accepted"
+
+        # 5. Java lesson practice exercise passes
+        learn_chk = api_post(
+            client,
+            "/api/learn/introduction-to-java/check-practice",
+            {
+                "code": (
+                    "public class Main {\n"
+                    "    public static void main(String[] args) {\n"
+                    "        System.out.println(\"Hello, Codexing!\");\n"
+                    "        System.out.println(15 + 27);\n"
+                    "    }\n"
+                    "}\n"
+                ),
+            },
+        )
+        assert learn_chk.status_code == 200
+        assert learn_chk.get_json()["passed"] is True
+
+    if runtimes["javascript"]:
+        js_ok = api_post(
+            client,
+            "/api/compiler/run",
+            {
+                "language": "javascript",
+                "code": "const fs = require('fs');\nconst n = parseInt(fs.readFileSync(0, 'utf8').trim(), 10);\nconsole.log(n * 4);\n",
+                "stdin": "6",
+            },
+        )
+        assert js_ok.status_code == 200
+        assert js_ok.get_json()["status"] == "completed"
+        assert js_ok.get_json()["stdout"].strip() == "24"
+
+        js_blocked = api_post(
+            client,
+            "/api/compiler/run",
+            {"language": "javascript", "code": "console.log(process.env.SECRET_KEY);"},
+        )
+        assert js_blocked.status_code == 200
+        assert js_blocked.get_json()["status"] == "runtime_error"
+
+

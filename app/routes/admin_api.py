@@ -8,6 +8,7 @@ from sqlalchemy import func
 from app.auth.email_service import get_app_base_url
 from app.auth.security import create_auth_token, require_roles, revoke_all_user_sessions
 from app.compiler.judge0 import Judge0Executor
+from app.compiler.local_sandbox import get_available_local_languages
 from app.compiler.service import evaluate_submission, get_active_compiler_mode
 from app.extensions import db
 from app.models.contest import Contest, ContestParticipant, ContestProblem, ContestSubmission
@@ -1050,4 +1051,8 @@ def admin_broadcast_announcement():
 def admin_compiler_health():
     mode = get_active_compiler_mode()
     judge0_status = Judge0Executor().health_check()
-    return jsonify({"active_mode": mode, "judge0": judge0_status})
+    return jsonify({
+        "active_mode": mode,
+        "judge0": judge0_status,
+        "local_runtimes": get_available_local_languages(),
+    })

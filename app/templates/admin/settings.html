@@ -92,9 +92,16 @@ document.addEventListener('DOMContentLoaded', async function () {
   async function checkCompiler() {
     var box = document.getElementById('compiler-health-box');
     var res = await CC.api('/api/admin/compiler-health');
+    var runtimes = res.local_runtimes || {};
+    var badges = Object.keys(runtimes).map(function (lang) {
+      var ok = runtimes[lang];
+      return '<span class="cc-badge ' + (ok ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'cc-badge-neutral opacity-60') + '">' +
+        CC.escapeHtml(lang.toUpperCase()) + ': ' + (ok ? 'Ready' : 'Unavailable') + '</span>';
+    }).join(' ');
     box.innerHTML =
       '<p>Active Execution Engine: <strong class="text-ink font-mono">' + CC.escapeHtml(res.active_mode) + '</strong></p>' +
-      '<p class="mt-1">Judge0 CE Status: ' + CC.escapeHtml(res.judge0.message) + '</p>';
+      '<p class="mt-1">Judge0 CE Status: ' + CC.escapeHtml(res.judge0.message) + '</p>' +
+      (badges ? '<div class="mt-2 flex flex-wrap items-center gap-1.5">' + badges + '</div>' : '');
   }
   checkCompiler();
   document.getElementById('check-compiler-btn').addEventListener('click', checkCompiler);
