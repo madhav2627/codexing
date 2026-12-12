@@ -2,4 +2,5 @@
 <resources>
     <color name="codexing_canvas">#FF09090B</color>
     <color name="codexing_surface">#FF111113</color>
+    <color name="codexing_splash_black">#FF010101</color>
 </resources>
