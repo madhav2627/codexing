@@ -7,11 +7,16 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.Surface
+import android.view.TextureView
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -29,8 +34,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,6 +86,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +98,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -117,6 +126,7 @@ import com.codexing.app.ui.theme.InkPrimary
 import com.codexing.app.ui.theme.SubtleDark
 import com.codexing.app.ui.theme.SuccessGreen
 import com.codexing.app.ui.theme.SurfaceDark
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
@@ -174,6 +184,10 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
     var loadProgress by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
     var showSplash by remember { mutableStateOf(true) }
+    var splashMinElapsed by remember { mutableStateOf(false) }
+    var splashWebReady by remember { mutableStateOf(false) }
+    var splashCanSkip by remember { mutableStateOf(false) }
+    var splashSlowWait by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
 
@@ -224,6 +238,31 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
         syncSessionNow()
     }
 
+    LaunchedEffect(showSplash) {
+        if (showSplash) {
+            splashMinElapsed = false
+            splashCanSkip = false
+            splashSlowWait = false
+            delay(1400L)
+            splashCanSkip = true
+            delay(2800L)
+            splashMinElapsed = true
+            if (!splashWebReady && errorMessage == null) {
+                splashSlowWait = true
+                delay(8000L)
+                if (showSplash && !splashWebReady) {
+                    showSplash = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(splashMinElapsed, splashWebReady, errorMessage) {
+        if (showSplash && (errorMessage != null || (splashMinElapsed && splashWebReady))) {
+            showSplash = false
+        }
+    }
+
     LaunchedEffect(initialDeepLink) {
         if (!initialDeepLink.isNullOrBlank()) {
             webViewRef?.loadUrl(initialDeepLink)
@@ -240,7 +279,8 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
     val isAuthScreen = CodexingRoutes.isAuthScreenPath(currentPath)
     val activeTabIdx = CodexingRoutes.activeBottomTabIndex(currentPath)
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .background(CanvasDark),
@@ -262,21 +302,14 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Box(
+                            Image(
+                                painter = painterResource(R.drawable.codexing_logo),
+                                contentDescription = "Codexing Logo",
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(AccentBlue),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "</>",
-                                    color = Color.White,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                )
-                            }
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                            )
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = pageTitle.removeSuffix(" — Codexing").ifBlank { "Codexing" },
@@ -484,14 +517,14 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
                             if (!title.isNullOrBlank()) pageTitle = title
                             isRefreshing = false
                             swipeLayout.isRefreshing = false
-                            showSplash = false
+                            splashWebReady = true
                             canGoBack = webViewRef?.canGoBack() == true
                             CookieManager.getInstance().flush()
                             syncSessionNow()
                         },
                         onProgress = { progress ->
                             loadProgress = progress
-                            if (progress >= 65) showSplash = false
+                            if (progress >= 80) splashWebReady = true
                         },
                         onTitle = { title ->
                             if (!title.isNullOrBlank()) pageTitle = title
@@ -594,6 +627,7 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
                             Button(
                                 onClick = {
                                     errorMessage = null
+                                    splashWebReady = false
                                     showSplash = true
                                     webViewRef?.loadUrl(currentUrl.ifBlank { baseUrl })
                                 },
@@ -605,57 +639,20 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
                     }
                 }
             }
+        }
+        }
 
-            // Branded Launch Splash Overlay
-            AnimatedVisibility(
-                visible = showSplash,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(CanvasDark),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(AccentBlue),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "</>",
-                                color = Color.White,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 24.sp,
-                            )
-                        }
-                        Text(
-                            text = "Codexing",
-                            color = InkPrimary,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "Connecting to workspace...",
-                            color = InkMuted,
-                            fontSize = 13.sp,
-                        )
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = AccentBlue,
-                        )
-                    }
-                }
-            }
+        // Full-Screen Branded Launch Video Splash Overlay
+        AnimatedVisibility(
+            visible = showSplash,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(420)),
+        ) {
+            SplashAnimationOverlay(
+                canSkip = splashCanSkip,
+                slowNetworkWait = splashSlowWait,
+                onSkip = { showSplash = false },
+            )
         }
     }
 
@@ -844,6 +841,7 @@ fun CodexingWebApp(initialDeepLink: String? = null) {
                         val updated = serverPrefs.setBaseUrl(urlInput)
                         baseUrl = updated
                         errorMessage = null
+                        splashWebReady = false
                         showServerDialog = false
                         showMoreSheet = false
                         showSplash = true
@@ -920,6 +918,237 @@ private fun ShortcutGrid(
             }
         }
     }
+}
+
+@Composable
+private fun SplashAnimationOverlay(
+    canSkip: Boolean,
+    slowNetworkWait: Boolean,
+    onSkip: () -> Unit,
+) {
+    var videoRendered by remember { mutableStateOf(false) }
+    val mediaPlayerHolder = remember { mutableStateOf<MediaPlayer?>(null) }
+    val surfaceHolder = remember { mutableStateOf<Surface?>(null) }
+
+    fun releasePlayer() {
+        mediaPlayerHolder.value?.let { mp ->
+            try {
+                if (mp.isPlaying) mp.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                mp.release()
+            } catch (_: Exception) {
+            }
+        }
+        mediaPlayerHolder.value = null
+        try {
+            surfaceHolder.value?.release()
+        } catch (_: Exception) {
+        }
+        surfaceHolder.value = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { releasePlayer() }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF010101)),
+    ) {
+        // Crisp borderless Codexing emblem underneath prevents any blank flash before frame 0 decodes
+        Image(
+            painter = painterResource(R.drawable.codexing_logo),
+            contentDescription = "Codexing",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(144.dp)
+                .clip(RoundedCornerShape(28.dp)),
+        )
+
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    isOpaque = false
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        private var videoWidth = 720
+                        private var videoHeight = 1280
+
+                        override fun onSurfaceTextureAvailable(
+                            surfaceTexture: SurfaceTexture,
+                            width: Int,
+                            height: Int,
+                        ) {
+                            releasePlayer()
+                            applySplashVideoMatrix(this@apply, width, height, videoWidth, videoHeight)
+                            val surface = Surface(surfaceTexture)
+                            surfaceHolder.value = surface
+                            val videoUri = Uri.parse("android.resource://${ctx.packageName}/${R.raw.loading_animation}")
+                            val mp = MediaPlayer()
+                            mediaPlayerHolder.value = mp
+                            try {
+                                mp.setDataSource(ctx, videoUri)
+                                mp.setSurface(surface)
+                                mp.isLooping = true
+                                mp.setVolume(0f, 0f)
+                                mp.setOnVideoSizeChangedListener { _, vw, vh ->
+                                    if (vw > 0 && vh > 0) {
+                                        videoWidth = vw
+                                        videoHeight = vh
+                                        applySplashVideoMatrix(
+                                            this@apply,
+                                            this@apply.width,
+                                            this@apply.height,
+                                            vw,
+                                            vh,
+                                        )
+                                    }
+                                }
+                                mp.setOnInfoListener { _, what, _ ->
+                                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                                        videoRendered = true
+                                    }
+                                    false
+                                }
+                                mp.setOnPreparedListener { prepared ->
+                                    val vw = prepared.videoWidth.takeIf { it > 0 } ?: videoWidth
+                                    val vh = prepared.videoHeight.takeIf { it > 0 } ?: videoHeight
+                                    applySplashVideoMatrix(
+                                        this@apply,
+                                        this@apply.width,
+                                        this@apply.height,
+                                        vw,
+                                        vh,
+                                    )
+                                    prepared.start()
+                                }
+                                mp.setOnErrorListener { _, _, _ ->
+                                    videoRendered = false
+                                    true
+                                }
+                                mp.prepareAsync()
+                            } catch (_: Exception) {
+                                releasePlayer()
+                            }
+                        }
+
+                        override fun onSurfaceTextureSizeChanged(
+                            surface: SurfaceTexture,
+                            width: Int,
+                            height: Int,
+                        ) {
+                            applySplashVideoMatrix(this@apply, width, height, videoWidth, videoHeight)
+                        }
+
+                        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                            releasePlayer()
+                            return true
+                        }
+
+                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                            if (!videoRendered) {
+                                videoRendered = true
+                            }
+                        }
+                    }
+                }
+            },
+            update = { tv ->
+                tv.alpha = if (videoRendered) 1f else 0f
+            },
+        )
+
+        AnimatedVisibility(
+            visible = slowNetworkWait,
+            enter = fadeIn(tween(300)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 36.dp),
+        ) {
+            Surface(
+                color = Color(0xCC11162A),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(999.dp)),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(13.dp),
+                        strokeWidth = 1.8.dp,
+                        color = AccentBlue,
+                    )
+                    Text(
+                        text = "Waking workspace...",
+                        color = InkPrimary.copy(alpha = 0.88f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = canSkip,
+            enter = fadeIn(tween(300)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 20.dp, bottom = 32.dp),
+        ) {
+            Surface(
+                color = Color(0x8811162A),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onSkip),
+            ) {
+                Text(
+                    text = "Skip",
+                    color = InkPrimary.copy(alpha = 0.78f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun applySplashVideoMatrix(
+    textureView: TextureView,
+    viewWidth: Int,
+    viewHeight: Int,
+    videoWidth: Int,
+    videoHeight: Int,
+) {
+    if (viewWidth <= 0 || viewHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) return
+    val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
+    val videoAspect = videoWidth.toFloat() / videoHeight.toFloat()
+    val scaleX: Float
+    val scaleY: Float
+    if (viewAspect > 0.85f || videoAspect > viewAspect) {
+        // Fit width cleanly in landscape/tablets, or center-crop left/right in tall portrait phones
+        scaleX = videoAspect / viewAspect
+        scaleY = 1f
+    } else {
+        scaleX = 1f
+        scaleY = viewAspect / videoAspect
+    }
+    val matrix = Matrix().apply {
+        setScale(scaleX, scaleY, viewWidth / 2f, viewHeight / 2f)
+    }
+    textureView.setTransform(matrix)
 }
 
 private fun extractPath(url: String): String {

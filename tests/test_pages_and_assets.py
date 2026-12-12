@@ -16,6 +16,9 @@ def test_static_assets_available(client):
         "/static/vendor/chartjs/chart.umd.js",
         "/static/manifest.webmanifest",
         "/static/icons/codexing-icon.svg",
+        "/static/icons/codexing-logo.png",
+        "/static/icons/codexing-icon-192.png",
+        "/static/icons/codexing-icon-512.png",
     ]:
         resp = client.get(asset)
         assert resp.status_code == 200, f"Missing static asset {asset}"
