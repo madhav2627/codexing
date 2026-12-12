@@ -1,0 +1,570 @@
+{% extends "app_shell.html" %}
+{% block title %}Syllabus Management{% endblock %}
+{% block page_heading %}Aptitude &mdash; Syllabus Management{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Syllabus Management</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Organize categories, modules, subtopics, topic concept content, prerequisites, and drag-and-drop ordering.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="syl-add-cat-btn" type="button" class="cc-btn-secondary text-xs">+ New Category</button>
+      <button id="syl-add-mod-btn" type="button" class="cc-btn-secondary text-xs">+ New Module</button>
+      <button id="syl-add-top-btn" type="button" class="cc-btn-primary text-xs">+ New Topic</button>
+    </div>
+  </div>
+
+  <!-- Category Tabs + Quick Edit -->
+  <div class="cc-card p-4 flex flex-wrap items-center justify-between gap-3">
+    <div id="syl-cat-tabs" class="flex flex-wrap gap-2"></div>
+    <div class="flex items-center gap-2">
+      <button id="syl-edit-cat-btn" type="button" class="cc-btn-ghost text-xs px-2.5 py-1.5">Edit Category</button>
+      <button id="syl-save-order-btn" type="button" class="hidden cc-btn-primary text-xs px-3 py-1.5">Save Topic Order</button>
+    </div>
+  </div>
+
+  <!-- Active Category Syllabus Tree -->
+  <div id="syl-tree" class="space-y-4">
+    <div class="cc-skeleton h-40"></div>
+  </div>
+</div>
+
+<!-- Category Modal -->
+<div id="cat-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-lg w-full p-6 space-y-4 cc-modal-in">
+    <h3 id="cat-modal-title" class="text-base font-semibold text-ink">Category</h3>
+    <form id="cat-form" class="space-y-3 text-xs">
+      <input id="cat-id" type="hidden" />
+      <div>
+        <label class="block text-ink-muted mb-1">Category Name *</label>
+        <input id="cat-name" type="text" required class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Subtitle</label>
+        <input id="cat-sub" type="text" class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Description</label>
+        <textarea id="cat-desc" rows="3" class="cc-input"></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Icon</label>
+          <select id="cat-icon" class="cc-select w-full">
+            <option value="calculator">Calculator (Quant)</option>
+            <option value="puzzle">Puzzle (Logical)</option>
+            <option value="book">Book (Verbal)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Status</label>
+          <select id="cat-status" class="cc-select w-full">
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cat-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Category</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Module Modal -->
+<div id="mod-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+  <div class="cc-card max-w-lg w-full p-6 space-y-4 cc-modal-in">
+    <h3 class="text-base font-semibold text-ink">Add / Edit Learning Module</h3>
+    <form id="mod-form" class="space-y-3 text-xs">
+      <input id="mod-id" type="hidden" />
+      <div class="grid grid-cols-3 gap-3">
+        <div class="col-span-2">
+          <label class="block text-ink-muted mb-1">Category *</label>
+          <select id="mod-cat" class="cc-select w-full"></select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Code *</label>
+          <input id="mod-code" type="text" required class="cc-input" placeholder="A" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Module Title *</label>
+        <input id="mod-title" type="text" required class="cc-input" />
+      </div>
+      <div>
+        <label class="block text-ink-muted mb-1">Description</label>
+        <textarea id="mod-desc" rows="2" class="cc-input"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="mod-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Module</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Rich Topic Editor Modal -->
+<div id="top-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4">
+  <div class="cc-card max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 cc-modal-in">
+    <h3 id="top-modal-title" class="text-base font-semibold text-ink">Topic Editor</h3>
+    <form id="top-form" class="space-y-3 text-xs">
+      <input id="top-id" type="hidden" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Category *</label>
+          <select id="top-cat" class="cc-select w-full"></select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Module *</label>
+          <select id="top-mod" class="cc-select w-full"></select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Topic #</label>
+          <input id="top-num" type="number" min="1" class="cc-input" value="1" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-ink-muted mb-1">Topic Title *</label>
+          <input id="top-title" type="text" required class="cc-input" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Priority</label>
+          <select id="top-prio" class="cc-select w-full">
+            <option value="Core">Core</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Difficulty &amp; Status</label>
+          <div class="flex gap-1.5">
+            <select id="top-diff" class="cc-select w-1/2">
+              <option value="mixed">Mixed</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+            <select id="top-status" class="cc-select w-1/2">
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-ink-muted mb-1">Summary Description *</label>
+        <input id="top-summary" type="text" class="cc-input" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Subtopics (one per line)</label>
+          <textarea id="top-subtopics" rows="3" class="cc-input"></textarea>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Learning Objectives (one per line)</label>
+          <textarea id="top-objectives" rows="3" class="cc-input"></textarea>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-ink-muted mb-1">Concept Explanation &amp; Definition *</label>
+        <textarea id="top-def" rows="3" class="cc-input"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Formulas &amp; Rules (one per line)</label>
+          <textarea id="top-formulas" rows="3" class="cc-input"></textarea>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Shortcuts &amp; Tricks (one per line)</label>
+          <textarea id="top-shortcuts" rows="3" class="cc-input"></textarea>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-ink-muted mb-1">Step-by-Step Method</label>
+        <textarea id="top-method" rows="3" class="cc-input"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Prerequisite Topic Slugs (one per line)</label>
+          <textarea id="top-prereqs" rows="2" class="cc-input font-mono"></textarea>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Exam Tips (one per line)</label>
+          <textarea id="top-tips" rows="2" class="cc-input"></textarea>
+        </div>
+      </div>
+
+      <details class="rounded-md border border-line bg-canvas p-3">
+        <summary class="cursor-pointer font-medium text-ink-muted hover:text-ink">Solved Examples &amp; Common Mistakes (JSON)</summary>
+        <div class="mt-3 space-y-2">
+          <div>
+            <label class="block text-ink-muted mb-1">Solved Examples JSON</label>
+            <textarea id="top-examples" rows="3" class="cc-input font-mono text-[11px]"></textarea>
+          </div>
+          <div>
+            <label class="block text-ink-muted mb-1">Common Mistakes JSON</label>
+            <textarea id="top-mistakes" rows="2" class="cc-input font-mono text-[11px]"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="top-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Topic</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const esc = CC.escapeHtml;
+  let treeData = [];
+  let activeCatId = null;
+  let dragTopicId = null;
+
+  const catModal = document.getElementById("cat-modal");
+  const modModal = document.getElementById("mod-modal");
+  const topModal = document.getElementById("top-modal");
+  function showM(m) { m.classList.remove("hidden"); m.classList.add("flex"); }
+  function hideM(m) { m.classList.add("hidden"); m.classList.remove("flex"); }
+
+  document.getElementById("cat-cancel").addEventListener("click", () => hideM(catModal));
+  document.getElementById("mod-cancel").addEventListener("click", () => hideM(modModal));
+  document.getElementById("top-cancel").addEventListener("click", () => hideM(topModal));
+
+  async function loadSyllabus() {
+    const res = await CC.api("/api/admin/aptitude/syllabus");
+    treeData = res.categories || [];
+    if (!activeCatId && treeData.length) activeCatId = treeData[0].id;
+    renderTabs();
+    renderTree();
+  }
+
+  function renderTabs() {
+    document.getElementById("syl-cat-tabs").innerHTML = treeData
+      .map(
+        (c) => `
+      <button type="button" data-cat-tab="${c.id}" class="px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+        c.id === activeCatId ? "bg-accent-subtle text-accent border-accent/30" : "bg-elevated text-ink-muted border-line hover:text-ink"
+      }">${esc(c.name)} (${c.topic_count}) ${c.status !== "published" ? `[${c.status}]` : ""}</button>`
+      )
+      .join("");
+    document.querySelectorAll("[data-cat-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCatId = Number(btn.dataset.catTab);
+        renderTabs();
+        renderTree();
+      });
+    });
+  }
+
+  function renderTree() {
+    const cat = treeData.find((c) => c.id === activeCatId);
+    const wrap = document.getElementById("syl-tree");
+    if (!cat) {
+      wrap.innerHTML = '<div class="cc-card p-8 text-center text-xs text-ink-muted">No categories created yet.</div>';
+      return;
+    }
+
+    const mods = cat.modules || [];
+    wrap.innerHTML = mods.length
+      ? mods
+          .map(
+            (m) => `
+        <div class="cc-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-line bg-elevated flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="cc-badge-accent mr-2">${esc(m.code)}</span>
+              <span class="text-sm font-semibold text-ink">${esc(m.title)}</span>
+              <span class="text-xs text-ink-faint ml-2">(${(m.topics || []).length} topics)</span>
+            </div>
+            <button type="button" data-add-in-mod="${m.id}" class="cc-btn-secondary text-xs px-2.5 py-1">+ Add Topic Here</button>
+          </div>
+          <div class="divide-y divide-line mod-topic-list" data-mod-id="${m.id}">
+            ${
+              (m.topics || []).length
+                ? m.topics
+                    .map(
+                      (t, tidx) => `
+                  <div draggable="true" data-topic-id="${t.id}" class="topic-row px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-elevated transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="cursor-grab text-ink-faint select-none" title="Drag to reorder">::</span>
+                      <span class="font-mono text-xs text-ink-faint tabular-nums">#${t.topic_number}</span>
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="text-sm font-medium text-ink">${esc(t.title)}</span>
+                          ${AptAdmin.statusBadge(t.status)}
+                          <span class="cc-badge-neutral">${esc(t.priority_level)}</span>
+                          <span class="text-[11px] text-ink-faint">${t.question_count} Qs</span>
+                        </div>
+                        <p class="text-xs text-ink-muted truncate">${esc(t.summary)}</p>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 shrink-0 text-xs">
+                      <button type="button" data-mv-up="${t.id}" class="cc-btn-ghost px-2 py-1" title="Move Up">&uarr;</button>
+                      <button type="button" data-mv-dn="${t.id}" class="cc-btn-ghost px-2 py-1" title="Move Down">&darr;</button>
+                      <button type="button" data-edit-top="${t.id}" class="cc-btn-ghost px-2 py-1">Edit</button>
+                      <button type="button" data-toggle-top="${t.id}" data-target-st="${t.status === "published" ? "draft" : "published"}" class="cc-btn-ghost px-2 py-1">${t.status === "published" ? "Unpublish" : "Publish"}</button>
+                      <button type="button" data-del-top="${t.id}" data-title="${esc(t.title)}" class="cc-btn-ghost px-2 py-1 text-rose-400">Archive</button>
+                    </div>
+                  </div>`
+                    )
+                    .join("")
+                : '<p class="px-5 py-4 text-xs text-ink-faint">No topics in this module yet.</p>'
+            }
+          </div>
+        </div>`
+          )
+          .join("")
+      : '<div class="cc-card p-6 text-center text-xs text-ink-muted">No modules inside this category yet. Click "+ New Module".</div>';
+
+    // Bind drag and drop + up/down order
+    document.querySelectorAll(".topic-row").forEach((row) => {
+      row.addEventListener("dragstart", () => { dragTopicId = row.dataset.topicId; row.classList.add("opacity-50"); });
+      row.addEventListener("dragend", () => { row.classList.remove("opacity-50"); });
+      row.addEventListener("dragover", (e) => e.preventDefault());
+      row.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        const targetId = row.dataset.topicId;
+        if (!dragTopicId || dragTopicId === targetId) return;
+        const listEl = row.closest(".mod-topic-list");
+        const dragged = listEl.querySelector(`[data-topic-id="${dragTopicId}"]`);
+        if (dragged) {
+          listEl.insertBefore(dragged, row);
+          await persistAllVisibleOrder();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-mv-up], [data-mv-dn]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const isUp = btn.hasAttribute("data-mv-up");
+        const row = btn.closest(".topic-row");
+        const listEl = row.closest(".mod-topic-list");
+        if (isUp && row.previousElementSibling) listEl.insertBefore(row, row.previousElementSibling);
+        else if (!isUp && row.nextElementSibling) listEl.insertBefore(row.nextElementSibling, row);
+        else return;
+        await persistAllVisibleOrder();
+      });
+    });
+
+    document.querySelectorAll("[data-add-in-mod]").forEach((btn) => {
+      btn.addEventListener("click", () => openTopicModal(null, activeCatId, Number(btn.dataset.addInMod)));
+    });
+    document.querySelectorAll("[data-edit-top]").forEach((btn) => {
+      btn.addEventListener("click", () => openTopicModal(findTopic(Number(btn.dataset.editTop))));
+    });
+    document.querySelectorAll("[data-toggle-top]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await CC.api(`/api/admin/aptitude/topics/${btn.dataset.toggleTop}/status`, {
+            method: "PATCH",
+            body: { status: btn.dataset.targetSt },
+          });
+          CC.toast("Topic status updated.", "success");
+          loadSyllabus();
+        } catch (err) { CC.toast(err.message, "error"); }
+      });
+    });
+    document.querySelectorAll("[data-del-top]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ok = await CC.confirm({
+          title: "Archive / Delete Topic",
+          message: `Archive or delete "${btn.dataset.title}"? Topics with existing student attempts will be archived safely to protect historical reports.`,
+          confirmLabel: "Confirm",
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          const res = await CC.api(`/api/admin/aptitude/topics/${btn.dataset.delTop}`, { method: "DELETE" });
+          CC.toast(res.message, "success");
+          loadSyllabus();
+        } catch (err) { CC.toast(err.message, "error"); }
+      });
+    });
+  }
+
+  async function persistAllVisibleOrder() {
+    const ids = Array.from(document.querySelectorAll(".topic-row")).map((el) => Number(el.dataset.topicId));
+    if (!ids.length) return;
+    await CC.api("/api/admin/aptitude/topics/reorder", { method: "POST", body: { topic_ids: ids } });
+    CC.toast("Topic order saved.", "success");
+    loadSyllabus();
+  }
+
+  function findTopic(tid) {
+    for (const c of treeData) {
+      for (const m of c.modules || []) {
+        const found = (m.topics || []).find((t) => t.id === tid);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  function populateCatModSelects(catSelect, modSelect, selCatId, selModId) {
+    catSelect.innerHTML = treeData.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    if (selCatId) catSelect.value = String(selCatId);
+    const updateMods = () => {
+      const cat = treeData.find((c) => c.id === Number(catSelect.value));
+      modSelect.innerHTML = (cat?.modules || []).map((m) => `<option value="${m.id}">${esc(m.code)}. ${esc(m.title)}</option>`).join("");
+      if (selModId) modSelect.value = String(selModId);
+    };
+    catSelect.onchange = updateMods;
+    updateMods();
+  }
+
+  // Category actions
+  document.getElementById("syl-add-cat-btn").addEventListener("click", () => {
+    document.getElementById("cat-id").value = "";
+    document.getElementById("cat-form").reset();
+    showM(catModal);
+  });
+  document.getElementById("syl-edit-cat-btn").addEventListener("click", () => {
+    const cat = treeData.find((c) => c.id === activeCatId);
+    if (!cat) return;
+    document.getElementById("cat-id").value = cat.id;
+    document.getElementById("cat-name").value = cat.name;
+    document.getElementById("cat-sub").value = cat.subtitle || "";
+    document.getElementById("cat-desc").value = cat.description || "";
+    document.getElementById("cat-icon").value = cat.icon_name || "calculator";
+    document.getElementById("cat-status").value = cat.status || "published";
+    showM(catModal);
+  });
+  document.getElementById("cat-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cid = document.getElementById("cat-id").value;
+    const body = {
+      name: document.getElementById("cat-name").value,
+      subtitle: document.getElementById("cat-sub").value,
+      description: document.getElementById("cat-desc").value,
+      icon_name: document.getElementById("cat-icon").value,
+      status: document.getElementById("cat-status").value,
+    };
+    try {
+      const res = await CC.api(cid ? `/api/admin/aptitude/categories/${cid}` : "/api/admin/aptitude/categories", {
+        method: cid ? "PUT" : "POST",
+        body,
+      });
+      activeCatId = res.category.id;
+      hideM(catModal);
+      CC.toast("Category saved.", "success");
+      loadSyllabus();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  // Module actions
+  document.getElementById("syl-add-mod-btn").addEventListener("click", () => {
+    document.getElementById("mod-id").value = "";
+    document.getElementById("mod-form").reset();
+    document.getElementById("mod-cat").innerHTML = treeData.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    if (activeCatId) document.getElementById("mod-cat").value = String(activeCatId);
+    showM(modModal);
+  });
+  document.getElementById("mod-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await CC.api("/api/admin/aptitude/modules", {
+        method: "POST",
+        body: {
+          category_id: Number(document.getElementById("mod-cat").value),
+          code: document.getElementById("mod-code").value,
+          title: document.getElementById("mod-title").value,
+          description: document.getElementById("mod-desc").value,
+        },
+      });
+      hideM(modModal);
+      CC.toast("Learning module saved.", "success");
+      loadSyllabus();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  // Topic modal open & save
+  function openTopicModal(t, defCatId = null, defModId = null) {
+    document.getElementById("top-modal-title").textContent = t ? `Edit Topic: ${t.title}` : "Add New Topic";
+    document.getElementById("top-id").value = t ? t.id : "";
+    populateCatModSelects(
+      document.getElementById("top-cat"),
+      document.getElementById("top-mod"),
+      t ? t.category_id : (defCatId || activeCatId),
+      t ? t.module_id : defModId
+    );
+    document.getElementById("top-num").value = t ? t.topic_number : 1;
+    document.getElementById("top-title").value = t ? t.title : "";
+    document.getElementById("top-prio").value = t ? t.priority_level : "Core";
+    document.getElementById("top-diff").value = t ? (t.difficulty || "mixed") : "mixed";
+    document.getElementById("top-status").value = t ? (t.status || "published") : "draft";
+    document.getElementById("top-summary").value = t ? t.summary : "";
+    document.getElementById("top-subtopics").value = (t?.subtopics || []).join("\n");
+    document.getElementById("top-objectives").value = (t?.learning_objectives || []).join("\n");
+    document.getElementById("top-def").value = t ? (t.definition || "") : "";
+    document.getElementById("top-formulas").value = (t?.formulas_rules || []).join("\n");
+    document.getElementById("top-shortcuts").value = (t?.shortcuts || []).join("\n");
+    document.getElementById("top-method").value = t ? (t.step_by_step_method || "") : "";
+    document.getElementById("top-prereqs").value = (t?.prerequisite_slugs || []).join("\n");
+    document.getElementById("top-tips").value = (t?.exam_tips || []).join("\n");
+    document.getElementById("top-examples").value = JSON.stringify(t?.solved_examples || [], null, 2);
+    document.getElementById("top-mistakes").value = JSON.stringify(t?.common_mistakes || [], null, 2);
+    showM(topModal);
+  }
+
+  document.getElementById("syl-add-top-btn").addEventListener("click", () => openTopicModal(null, activeCatId));
+  document.getElementById("top-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const tid = document.getElementById("top-id").value;
+    let examples = [], mistakes = [];
+    try { examples = JSON.parse(document.getElementById("top-examples").value || "[]"); } catch (_) { return CC.toast("Invalid Solved Examples JSON.", "error"); }
+    try { mistakes = JSON.parse(document.getElementById("top-mistakes").value || "[]"); } catch (_) { return CC.toast("Invalid Common Mistakes JSON.", "error"); }
+    const body = {
+      category_id: Number(document.getElementById("top-cat").value),
+      module_id: Number(document.getElementById("top-mod").value),
+      topic_number: Number(document.getElementById("top-num").value),
+      title: document.getElementById("top-title").value,
+      priority_level: document.getElementById("top-prio").value,
+      difficulty: document.getElementById("top-diff").value,
+      status: document.getElementById("top-status").value,
+      summary: document.getElementById("top-summary").value,
+      subtopics: document.getElementById("top-subtopics").value,
+      learning_objectives: document.getElementById("top-objectives").value,
+      definition: document.getElementById("top-def").value,
+      formulas_rules: document.getElementById("top-formulas").value,
+      shortcuts: document.getElementById("top-shortcuts").value,
+      step_by_step_method: document.getElementById("top-method").value,
+      prerequisite_slugs: document.getElementById("top-prereqs").value,
+      exam_tips: document.getElementById("top-tips").value,
+      solved_examples: examples,
+      common_mistakes: mistakes,
+    };
+    try {
+      await CC.api(tid ? `/api/admin/aptitude/topics/${tid}` : "/api/admin/aptitude/topics", {
+        method: tid ? "PUT" : "POST",
+        body,
+      });
+      hideM(topModal);
+      CC.toast("Topic saved successfully.", "success");
+      loadSyllabus();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  loadSyllabus().catch((err) => CC.toast(err.message, "error"));
+});
+</script>
+{% endblock %}

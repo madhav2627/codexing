@@ -1,0 +1,441 @@
+{% extends "app_shell.html" %}
+{% block title %}Bulk &amp; PDF Question Import{% endblock %}
+{% block page_heading %}Aptitude &mdash; Bulk &amp; PDF Import{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Bulk Question Upload &amp; PDF Extraction</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Import structured CSV / JSON / XLSX spreadsheets or extract questions from multi-page text &amp; scanned PDFs.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 text-xs">
+      <a href="/api/admin/aptitude/import/template?format=csv&sample=0" class="cc-btn-secondary">CSV Empty</a>
+      <a href="/api/admin/aptitude/import/template?format=csv&sample=1" class="cc-btn-secondary">CSV Sample</a>
+      <a href="/api/admin/aptitude/import/template?format=xlsx&sample=1" class="cc-btn-secondary">XLSX Sample</a>
+      <a href="/api/admin/aptitude/questions/export?format=json" class="cc-btn-secondary">Export JSON</a>
+    </div>
+  </div>
+
+  <!-- Mode Switcher Tabs -->
+  <div class="inline-flex rounded-lg border border-line bg-surface p-1 gap-1">
+    <button id="imp-tab-bulk" type="button" class="px-4 py-1.5 text-xs font-medium rounded-md bg-accent-subtle text-accent">1. CSV / JSON / XLSX Bulk Upload</button>
+    <button id="imp-tab-pdf" type="button" class="px-4 py-1.5 text-xs font-medium rounded-md text-ink-muted hover:text-ink">2. Import Questions from PDF (OCR)</button>
+  </div>
+
+  <!-- TAB 1: CSV / JSON / XLSX -->
+  <div id="pane-bulk" class="space-y-5">
+    <div class="cc-card p-5 space-y-4">
+      <div id="bulk-drop" class="rounded-lg border-2 border-dashed border-line bg-elevated p-6 text-center space-y-2 transition-colors hover:border-accent">
+        <p class="text-sm font-medium text-ink">Drag &amp; drop a <code>.csv</code>, <code>.json</code>, or <code>.xlsx</code> file here, or browse</p>
+        <p class="text-xs text-ink-faint">Max 15 MB · Up to 500 rows per upload · Existing Question Bank prompts flagged for deduplication.</p>
+        <div class="pt-1 flex justify-center">
+          <input id="bulk-file" type="file" accept=".csv,.json,.xlsx" class="text-xs text-ink-muted" />
+        </div>
+        <div id="bulk-prog-wrap" class="hidden max-w-sm mx-auto pt-2 space-y-1">
+          <div class="apt-progress-track"><div id="bulk-prog-bar" class="apt-progress-fill" style="width:0%"></div></div>
+          <div id="bulk-prog-txt" class="text-[11px] text-ink-muted">0%</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block text-ink-muted mb-1">Or Paste Raw CSV / JSON Content</label>
+          <select id="bulk-fmt" class="cc-select w-full mb-2">
+            <option value="csv">CSV Format</option>
+            <option value="json">JSON Format</option>
+          </select>
+        </div>
+        <div class="flex flex-col justify-end gap-2 pb-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-ink"><input id="bulk-pub-opt" type="checkbox" class="rounded" /> Publish valid items immediately (default: save as Draft)</label>
+          <label class="inline-flex items-center gap-2 cursor-pointer text-ink"><input id="bulk-skip-dup" type="checkbox" checked class="rounded" /> Skip duplicate question prompts</label>
+        </div>
+      </div>
+
+      <textarea id="bulk-raw" rows="6" class="cc-input font-mono text-xs" placeholder="Paste raw CSV lines or JSON array here if not uploading a file..."></textarea>
+
+      <div class="flex justify-end">
+        <button id="bulk-preview-btn" type="button" class="cc-btn-primary text-xs">Validate &amp; Preview Import</button>
+      </div>
+    </div>
+
+    <!-- Validation Preview Table -->
+    <div id="bulk-prev-card" class="hidden cc-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-ink">Validation Preview</h3>
+          <p id="bulk-summary" class="text-xs text-ink-muted mt-0.5"></p>
+        </div>
+        <div class="flex gap-2">
+          <button id="bulk-view-prev" type="button" class="cc-btn-secondary text-xs">Preview Valid Questions</button>
+          <button id="bulk-commit-btn" type="button" class="cc-btn-primary text-xs" disabled>Confirm &amp; Import Valid</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto border border-line rounded-md">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-line bg-elevated text-ink-muted">
+              <th class="py-2.5 px-3">Row</th>
+              <th class="py-2.5 px-3">Question</th>
+              <th class="py-2.5 px-3">Taxonomy &amp; Key</th>
+              <th class="py-2.5 px-3">Validation</th>
+            </tr>
+          </thead>
+          <tbody id="bulk-tbody" class="divide-y divide-line"></tbody>
+        </table>
+      </div>
+      <div id="bulk-commit-result" class="hidden rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-ink"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: PDF IMPORT + OCR (PART A) -->
+  <div id="pane-pdf" class="hidden space-y-5">
+    <div class="cc-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-ink">Upload Multi-Page or Scanned Question PDF</h3>
+          <p class="text-xs text-ink-muted">Extracts text, numbered questions, options A–D, tables, answer keys, explanations, and page references.</p>
+        </div>
+        <span id="pdf-ocr-pill" class="cc-badge-neutral text-[11px]">Checking OCR...</span>
+      </div>
+
+      <div id="pdf-drop" class="rounded-lg border-2 border-dashed border-line bg-elevated p-6 text-center space-y-2 hover:border-accent transition-colors">
+        <p class="text-sm font-medium text-ink">Drag &amp; drop a <code>.pdf</code> question paper here, or click to select</p>
+        <p class="text-xs text-ink-faint">Max 15 MB · Up to 60 pages · Stored securely outside static web directories.</p>
+        <div class="pt-1 flex justify-center">
+          <input id="pdf-file" type="file" accept=".pdf,application/pdf" class="text-xs text-ink-muted" />
+        </div>
+        <div id="pdf-prog-wrap" class="hidden max-w-sm mx-auto pt-2 space-y-1">
+          <div class="apt-progress-track"><div id="pdf-prog-bar" class="apt-progress-fill" style="width:0%"></div></div>
+          <div id="pdf-prog-txt" class="text-[11px] text-ink-muted">Extracting...</div>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button id="pdf-extract-btn" type="button" class="cc-btn-primary text-xs">Upload &amp; Extract Questions</button>
+      </div>
+    </div>
+
+    <!-- Editable Extraction Review Workspace -->
+    <div id="pdf-workspace" class="hidden space-y-4">
+      <div class="cc-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div id="pdf-doc-meta" class="text-sm font-semibold text-ink">Extraction Workspace</div>
+          <div id="pdf-doc-warnings" class="text-xs text-amber-500 mt-0.5"></div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="pdf-prev-all" type="button" class="cc-btn-secondary text-xs">Preview Student View</button>
+          <button id="pdf-save-draft" type="button" class="cc-btn-secondary text-xs">Save All as Draft</button>
+          <button id="pdf-publish-btn" type="button" class="cc-btn-primary text-xs">Publish Approved Questions</button>
+        </div>
+      </div>
+      <div id="pdf-items-list" class="space-y-3"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const esc = CC.escapeHtml;
+  let taxonomyTree = [];
+  let bulkPreviewData = null;
+  let pdfExtracted = [];
+  let pdfDocId = null;
+
+  const tabBulk = document.getElementById("imp-tab-bulk");
+  const tabPdf = document.getElementById("imp-tab-pdf");
+  const paneBulk = document.getElementById("pane-bulk");
+  const panePdf = document.getElementById("pane-pdf");
+
+  function switchImpTab(tab) {
+    const isBulk = tab === "bulk";
+    paneBulk.classList.toggle("hidden", !isBulk);
+    panePdf.classList.toggle("hidden", isBulk);
+    tabBulk.className = `px-4 py-1.5 text-xs font-medium rounded-md ${isBulk ? "bg-accent-subtle text-accent" : "text-ink-muted hover:text-ink"}`;
+    tabPdf.className = `px-4 py-1.5 text-xs font-medium rounded-md ${!isBulk ? "bg-accent-subtle text-accent" : "text-ink-muted hover:text-ink"}`;
+  }
+  tabBulk.addEventListener("click", () => switchImpTab("bulk"));
+  tabPdf.addEventListener("click", () => switchImpTab("pdf"));
+  if (new URLSearchParams(window.location.search).get("tab") === "pdf") switchImpTab("pdf");
+
+  // Load syllabus taxonomy + OCR capability status
+  try {
+    const [sylRes, ocrRes] = await Promise.all([
+      CC.api("/api/admin/aptitude/syllabus"),
+      CC.api("/api/admin/aptitude/import/ocr-status"),
+    ]);
+    taxonomyTree = sylRes.categories || [];
+    const pill = document.getElementById("pdf-ocr-pill");
+    if (ocrRes.tesseract_available) {
+      pill.className = "cc-badge-easy text-[11px]";
+      pill.textContent = "Text + Scanned OCR Ready";
+    } else {
+      pill.className = "cc-badge-medium text-[11px]";
+      pill.textContent = "Text/Table Extraction Ready (Tesseract OCR binary missing on server)";
+    }
+  } catch (_) {}
+
+  function topicOptionsHtml(selTopicId) {
+    return taxonomyTree
+      .map(
+        (c) =>
+          `<optgroup label="${esc(c.name)}">` +
+          (c.modules || []).flatMap((m) =>
+            (m.topics || []).map((t) => `<option value="${t.id}" ${Number(selTopicId) === t.id ? "selected" : ""}>${esc(t.title)}</option>`)
+          ).join("") +
+          "</optgroup>"
+      )
+      .join("");
+  }
+
+  // Drag & drop helpers
+  function bindDropzone(dropEl, inputEl, onDrop) {
+    dropEl.addEventListener("dragover", (e) => { e.preventDefault(); dropEl.classList.add("border-accent"); });
+    dropEl.addEventListener("dragleave", () => dropEl.classList.remove("border-accent"));
+    dropEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropEl.classList.remove("border-accent");
+      if (e.dataTransfer?.files?.length) {
+        inputEl.files = e.dataTransfer.files;
+        if (onDrop) onDrop(e.dataTransfer.files[0]);
+      }
+    });
+  }
+  bindDropzone(document.getElementById("bulk-drop"), document.getElementById("bulk-file"));
+  bindDropzone(document.getElementById("pdf-drop"), document.getElementById("pdf-file"));
+
+  // TAB 1: BULK PREVIEW & COMMIT
+  document.getElementById("bulk-preview-btn").addEventListener("click", async () => {
+    const f = document.getElementById("bulk-file").files?.[0];
+    const pub = document.getElementById("bulk-pub-opt").checked;
+    try {
+      let res;
+      if (f) {
+        const fd = new FormData();
+        fd.append("file", f);
+        fd.append("publish_immediately", String(pub));
+        const pw = document.getElementById("bulk-prog-wrap");
+        pw.classList.remove("hidden");
+        res = await AptAdmin.uploadWithProgress("/api/admin/aptitude/import/preview", fd, (pct) => {
+          document.getElementById("bulk-prog-bar").style.width = `${pct}%`;
+          document.getElementById("bulk-prog-txt").textContent = `${pct}%`;
+        });
+      } else {
+        res = await CC.api("/api/admin/aptitude/import/preview", {
+          method: "POST",
+          body: {
+            format: document.getElementById("bulk-fmt").value,
+            content: document.getElementById("bulk-raw").value,
+            publish_immediately: pub,
+          },
+        });
+      }
+      bulkPreviewData = res.preview;
+      document.getElementById("bulk-prev-card").classList.remove("hidden");
+      document.getElementById("bulk-commit-result").classList.add("hidden");
+      document.getElementById("bulk-summary").textContent =
+        `${bulkPreviewData.total} row(s) · ${bulkPreviewData.valid_count} valid · ${bulkPreviewData.error_count} with errors`;
+      const validRecs = (bulkPreviewData.items || []).filter((x) => x.valid).map((x) => x.record);
+      document.getElementById("bulk-commit-btn").disabled = validRecs.length === 0;
+
+      document.getElementById("bulk-tbody").innerHTML = (bulkPreviewData.items || [])
+        .map((it) => {
+          const r = it.record || {};
+          const errs = (it.errors || []).map((e) => `<div class="text-rose-400">Error: ${esc(e)}</div>`).join("");
+          const warns = (it.warnings || []).map((w) => `<div class="text-amber-500">Warn: ${esc(w)}</div>`).join("");
+          return `
+            <tr>
+              <td class="py-2.5 px-3 font-mono text-ink-faint">${it.row_number}</td>
+              <td class="py-2.5 px-3 max-w-sm"><div class="text-ink font-medium line-clamp-2">${esc(r.prompt)}</div></td>
+              <td class="py-2.5 px-3 text-ink-muted">
+                <div>${esc(r.category_name)} / ${esc(r.topic_title)}</div>
+                <div class="text-[11px] text-ink-faint uppercase">${esc(r.question_type)} · Key: ${esc(r.raw_correct_answer || "(none)")}</div>
+              </td>
+              <td class="py-2.5 px-3 space-y-1">
+                ${it.valid ? '<span class="cc-badge-easy">Valid</span>' : '<span class="cc-badge-hard">Invalid</span>'}
+                ${errs}${warns}
+              </td>
+            </tr>`;
+        })
+        .join("");
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  document.getElementById("bulk-view-prev").addEventListener("click", () => {
+    const validRecs = (bulkPreviewData?.items || []).filter((x) => x.valid).map((x) => x.record);
+    AptAdmin.openQuestionsPreviewModal("Bulk Import Student Preview", validRecs);
+  });
+
+  document.getElementById("bulk-commit-btn").addEventListener("click", async () => {
+    const validRecs = (bulkPreviewData?.items || []).filter((x) => x.valid).map((x) => x.record);
+    const ok = await CC.confirm({
+      title: "Confirm Bulk Import",
+      message: `Import ${validRecs.length} valid question(s) into the Question Bank?`,
+      confirmLabel: "Import Questions",
+    });
+    if (!ok) return;
+    try {
+      const res = await CC.api("/api/admin/aptitude/import/commit", {
+        method: "POST",
+        body: {
+          records: validRecs,
+          publish_immediately: document.getElementById("bulk-pub-opt").checked,
+          skip_duplicates: document.getElementById("bulk-skip-dup").checked,
+          document_id: bulkPreviewData.document_id,
+        },
+      });
+      const sm = res.summary || {};
+      const box = document.getElementById("bulk-commit-result");
+      box.classList.remove("hidden");
+      box.textContent = `Imported ${sm.created_count} question(s) (${sm.published_count} published, ${sm.draft_count} draft). Failed/Skipped: ${sm.failed_count}.`;
+      CC.toast("Bulk import completed!", "success");
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  // TAB 2: PDF EXTRACTION + EDITABLE REVIEW
+  document.getElementById("pdf-extract-btn").addEventListener("click", async () => {
+    const f = document.getElementById("pdf-file").files?.[0];
+    if (!f) return CC.toast("Select a PDF file first.", "error");
+    const fd = new FormData();
+    fd.append("file", f);
+    const pw = document.getElementById("pdf-prog-wrap");
+    pw.classList.remove("hidden");
+    try {
+      const res = await AptAdmin.uploadWithProgress("/api/admin/aptitude/import/pdf/extract", fd, (pct) => {
+        document.getElementById("pdf-prog-bar").style.width = `${pct}%`;
+        document.getElementById("pdf-prog-txt").textContent = pct < 100 ? `Uploading ${pct}%` : "Extracting pages & tables...";
+      });
+      pdfDocId = res.document?.id || null;
+      const ex = res.extraction || {};
+      pdfExtracted = ex.items || [];
+      document.getElementById("pdf-workspace").classList.remove("hidden");
+      document.getElementById("pdf-doc-meta").textContent =
+        `${res.document.original_filename} · ${ex.page_count} page(s) · ${pdfExtracted.length} candidate question(s) extracted`;
+      document.getElementById("pdf-doc-warnings").textContent = (ex.global_warnings || []).join(" · ");
+      renderPdfItems();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  function renderPdfItems() {
+    const list = document.getElementById("pdf-items-list");
+    if (!pdfExtracted.length) {
+      list.innerHTML = '<div class="cc-card p-6 text-center text-xs text-ink-muted">No questions extracted yet. Check whether the PDF is scanned without OCR installed.</div>';
+      return;
+    }
+    list.innerHTML = pdfExtracted
+      .map(
+        (it, idx) => `
+      <div class="cc-card p-4 space-y-3 text-xs" data-pdf-idx="${idx}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-semibold text-accent">#${idx + 1} (Orig Q${esc(it.question_number)})</span>
+            <span class="cc-badge-neutral">Page ${it.source_page_number || "?"}</span>
+            ${it.ocr_used ? '<span class="cc-badge-medium">OCR</span>' : ""}
+            ${it.is_duplicate ? '<span class="cc-badge-hard">Duplicate</span>' : ""}
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" data-pdf-up="${idx}" class="cc-btn-ghost px-2 py-1">&uarr;</button>
+            <button type="button" data-pdf-dn="${idx}" class="cc-btn-ghost px-2 py-1">&darr;</button>
+            <button type="button" data-pdf-del="${idx}" class="cc-btn-ghost px-2 py-1 text-rose-400">Remove</button>
+          </div>
+        </div>
+        ${(it.warnings || []).length ? `<div class="rounded bg-amber-500/10 border border-amber-500/25 px-3 py-1.5 text-amber-500">${it.warnings.map(esc).join(" · ")}</div>` : ""}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="text-ink-muted">Assign Topic *</label>
+            <select data-field="topic_id" data-i="${idx}" class="pdf-inp cc-select w-full mt-0.5"><option value="">-- Select Topic --</option>${topicOptionsHtml(it.topic_id)}</select>
+          </div>
+          <div>
+            <label class="text-ink-muted">Type</label>
+            <select data-field="question_type" data-i="${idx}" class="pdf-inp cc-select w-full mt-0.5">
+              <option value="mcq" ${it.question_type === "mcq" ? "selected" : ""}>MCQ</option>
+              <option value="numerical" ${it.question_type === "numerical" ? "selected" : ""}>Numerical</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-ink-muted">Difficulty</label>
+            <select data-field="difficulty" data-i="${idx}" class="pdf-inp cc-select w-full mt-0.5">
+              <option value="easy" ${it.difficulty === "easy" ? "selected" : ""}>Easy</option>
+              <option value="medium" ${it.difficulty === "medium" ? "selected" : ""}>Medium</option>
+              <option value="hard" ${it.difficulty === "hard" ? "selected" : ""}>Hard</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-ink-muted">Question Prompt *</label>
+          <textarea data-field="prompt" data-i="${idx}" rows="2" class="pdf-inp cc-input mt-0.5">${esc(it.prompt)}</textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          ${[0, 1, 2, 3].map((oi) => `<div><label class="text-ink-muted">Option ${String.fromCharCode(65 + oi)}</label><input data-opt="${oi}" data-i="${idx}" type="text" class="pdf-opt-inp cc-input mt-0.5" value="${esc((it.options || [])[oi] || "")}" /></div>`).join("")}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="text-ink-muted">Correct Answer (0..3 or Num)</label>
+            <input data-field="answer" data-i="${idx}" type="text" class="pdf-inp cc-input mt-0.5" value="${esc(it.question_type === "numerical" ? (it.numerical_answer ?? "") : (it.correct_option_index ?? ""))}" placeholder="0=A, 1=B, 2=C, 3=D or Number" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="text-ink-muted">Explanation</label>
+            <input data-field="explanation" data-i="${idx}" type="text" class="pdf-inp cc-input mt-0.5" value="${esc(it.explanation || "")}" />
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    list.querySelectorAll(".pdf-inp").forEach((el) => {
+      el.addEventListener("change", () => {
+        const i = Number(el.dataset.i);
+        const f = el.dataset.field;
+        if (f === "topic_id") pdfExtracted[i].topic_id = el.value ? Number(el.value) : null;
+        else if (f === "answer") {
+          if (pdfExtracted[i].question_type === "numerical") pdfExtracted[i].numerical_answer = el.value;
+          else pdfExtracted[i].correct_option_index = el.value === "" ? null : Number(el.value);
+        } else pdfExtracted[i][f] = el.value;
+      });
+    });
+    list.querySelectorAll(".pdf-opt-inp").forEach((el) => {
+      el.addEventListener("change", () => {
+        const i = Number(el.dataset.i);
+        const oi = Number(el.dataset.opt);
+        if (!pdfExtracted[i].options) pdfExtracted[i].options = ["", "", "", ""];
+        pdfExtracted[i].options[oi] = el.value;
+      });
+    });
+    list.querySelectorAll("[data-pdf-del]").forEach((b) => b.addEventListener("click", () => { pdfExtracted.splice(Number(b.dataset.pdfDel), 1); renderPdfItems(); }));
+    list.querySelectorAll("[data-pdf-up]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.pdfUp);
+      if (i > 0) { [pdfExtracted[i - 1], pdfExtracted[i]] = [pdfExtracted[i], pdfExtracted[i - 1]]; renderPdfItems(); }
+    }));
+    list.querySelectorAll("[data-pdf-dn]").forEach((b) => b.addEventListener("click", () => {
+      const i = Number(b.dataset.pdfDn);
+      if (i < pdfExtracted.length - 1) { [pdfExtracted[i + 1], pdfExtracted[i]] = [pdfExtracted[i], pdfExtracted[i + 1]]; renderPdfItems(); }
+    }));
+  }
+
+  document.getElementById("pdf-prev-all").addEventListener("click", () => AptAdmin.openQuestionsPreviewModal("Extracted PDF Preview", pdfExtracted));
+
+  async function commitPdf(publishNow) {
+    const ok = await CC.confirm({
+      title: publishNow ? "Publish Extracted Questions" : "Save Extracted Questions as Draft",
+      message: `Commit ${pdfExtracted.length} question(s) from this PDF as ${publishNow ? "Published" : "Draft"}?`,
+      confirmLabel: publishNow ? "Publish Now" : "Save Draft",
+    });
+    if (!ok) return;
+    try {
+      const res = await CC.api("/api/admin/aptitude/import/pdf/commit", {
+        method: "POST",
+        body: { items: pdfExtracted, publish_immediately: publishNow, skip_duplicates: true, document_id: pdfDocId },
+      });
+      const sm = res.summary || {};
+      CC.toast(`Imported ${sm.created_count} questions (${sm.failed_count} failed validation/duplicates).`, sm.created_count > 0 ? "success" : "error");
+    } catch (err) { CC.toast(err.message, "error"); }
+  }
+  document.getElementById("pdf-save-draft").addEventListener("click", () => commitPdf(false));
+  document.getElementById("pdf-publish-btn").addEventListener("click", () => commitPdf(true));
+});
+</script>
+{% endblock %}

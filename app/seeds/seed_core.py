@@ -187,6 +187,10 @@ def seed_achievements():
         ("30-day-coding-streak", "30-Day Coding Streak", "Maintain a 30-day daily problem-solving streak.", "sun", "streak_days", 30, 6),
         ("first-contest-completed", "First Contest Completed", "Solve a problem inside an official Codexing contest.", "flag", "contests_completed", 1, 7),
         ("problem-master", "Problem Master", "Solve 15+ problems including at least 3 Hard challenges.", "crown", "problem_master", 15, 8),
+        ("aptitude-starter", "Aptitude Explorer", "Answer 10 aptitude questions correctly.", "brain", "aptitude_solved", 10, 9),
+        ("aptitude-topic-finisher", "Topic Finisher", "Complete 5 placement aptitude topics.", "book-open", "aptitude_topics_completed", 5, 10),
+        ("aptitude-mock-ace", "Mock Test Ace", "Score at least 75% accuracy in a mixed or timed mock test.", "award", "aptitude_mock_passed", 75, 11),
+        ("aptitude-7-day-streak", "Aptitude Streak", "Maintain a 7-day daily aptitude practice streak.", "flame", "aptitude_streak_days", 7, 12),
     ]
     for slug, title, desc, icon, ctype, cval, order in items:
         if not Achievement.query.filter_by(slug=slug).first():
@@ -352,12 +356,20 @@ def seed_all(include_demo_users: bool = True) -> dict:
     host = seed_host_and_demo_users(include_demo_users=include_demo_users)
     problems_count = seed_problems(author_id=host.id if host else None)
     lessons_count = seed_lessons()
+
+    from app.seeds.aptitude.seed_aptitude import (
+        get_or_create_daily_aptitude_challenge,
+        seed_aptitude,
+    )
+
+    aptitude_counts = seed_aptitude()
     seed_sample_contest_and_community(host)
 
-    # Ensure today's daily challenge is created
+    # Ensure today's daily challenges are created
     from app.services.daily_service import get_or_create_todays_challenge
 
     get_or_create_todays_challenge()
+    get_or_create_daily_aptitude_challenge()
 
     return {
         "roles": Role.query.count(),
@@ -365,6 +377,10 @@ def seed_all(include_demo_users: bool = True) -> dict:
         "categories": ProblemCategory.query.count(),
         "problems": problems_count,
         "lessons": lessons_count,
+        "aptitude_categories": aptitude_counts["categories"],
+        "aptitude_modules": aptitude_counts["modules"],
+        "aptitude_topics": aptitude_counts["topics"],
+        "aptitude_questions": aptitude_counts["questions"],
         "achievements": Achievement.query.count(),
         "users": User.query.count(),
     }

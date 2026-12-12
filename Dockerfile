@@ -19,4 +19,4 @@ COPY . .
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "flask db upgrade && flask seed --no-demo-users && flask create-host && exec gunicorn --bind 0.0.0.0:${PORT:-10000} --workers 2 --threads 4 --timeout 120 run:app"]
+CMD ["sh", "-c", "flask db upgrade && flask seed --no-demo-users && flask create-host && exec gunicorn --bind 0.0.0.0:${PORT:-10000} --workers 2 --threads 4 --timeout 180 run:app"]

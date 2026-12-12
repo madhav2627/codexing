@@ -9,6 +9,8 @@ def test_static_assets_available(client):
     for asset in [
         "/static/css/app.css",
         "/static/js/core.js",
+        "/static/js/aptitude.js",
+        "/static/js/aptitude_admin.js",
         "/static/js/monaco-helper.js",
         "/static/vendor/monaco/vs/loader.js",
         "/static/vendor/chartjs/chart.umd.js",
@@ -34,6 +36,9 @@ def test_all_public_student_and_admin_pages_render_cleanly(client):
         "/learn/introduction-to-python",
         "/problems",
         "/problems/even-or-odd",
+        "/aptitude",
+        "/aptitude/category/quantitative-aptitude",
+        "/aptitude/topic/quant-percentages",
         "/ide",
         "/contests",
         "/contests/codexing-weekly-sprint-1",
@@ -49,6 +54,8 @@ def test_all_public_student_and_admin_pages_render_cleanly(client):
         assert resp.status_code == 200, f"Student page {url} returned {resp.status_code}"
         html = resp.get_data(as_text=True)
         assert "Admin Panel" not in html, f"Student page {url} leaked Admin Panel nav!"
+        assert 'href="/aptitude"' in html
+        assert ">NEW<" in html
 
     # Student cannot access any admin page
     admin_pages = [
@@ -61,6 +68,14 @@ def test_all_public_student_and_admin_pages_render_cleanly(client):
         "/admin/test-cases",
         "/admin/students",
         "/admin/contests",
+        "/admin/aptitude",
+        "/admin/aptitude/syllabus",
+        "/admin/aptitude/questions",
+        "/admin/aptitude/import",
+        "/admin/aptitude/mocks",
+        "/admin/aptitude/daily",
+        "/admin/aptitude/ai-settings",
+        "/admin/aptitude/analytics",
         "/admin/analytics",
         "/admin/settings",
     ]
@@ -77,3 +92,4 @@ def test_all_public_student_and_admin_pages_render_cleanly(client):
         assert resp.status_code == 200, f"Admin page {url} returned {resp.status_code}"
         html = resp.get_data(as_text=True)
         assert "Admin Panel" in html
+        assert "Aptitude Management" in html

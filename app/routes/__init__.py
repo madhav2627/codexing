@@ -1,4 +1,6 @@
 from app.routes.admin_api import admin_api
+from app.routes.aptitude_admin_api import aptitude_admin_api
+from app.routes.aptitude_api import aptitude_api
 from app.routes.auth_api import auth_api
 from app.routes.community_api import community_api
 from app.routes.compiler_api import compiler_api
@@ -15,6 +17,8 @@ ALL_BLUEPRINTS = [
     problems_api,
     compiler_api,
     learn_api,
+    aptitude_api,
+    aptitude_admin_api,
     contests_api,
     community_api,
     admin_api,

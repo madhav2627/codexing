@@ -1,0 +1,455 @@
+{% extends "app_shell.html" %}
+{% block title %}Question Bank Management{% endblock %}
+{% block page_heading %}Aptitude &mdash; Question Bank{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Question Bank Management</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Search, filter, create, edit, duplicate, preview, publish, and export questions.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="qb-export-csv" type="button" class="cc-btn-secondary text-xs">Export CSV</button>
+      <button id="qb-export-xlsx" type="button" class="cc-btn-secondary text-xs">Export XLSX</button>
+      <a href="/admin/aptitude/import?tab=pdf" class="cc-btn-secondary text-xs">Import Questions from PDF</a>
+      <button id="qb-add-btn" type="button" class="cc-btn-primary text-xs">+ Add Question</button>
+    </div>
+  </div>
+
+  <!-- Filters Bar -->
+  <div class="cc-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+    <input id="qb-search" type="search" class="cc-input lg:col-span-2" placeholder="Search prompt, subtopic, slug..." />
+    <select id="qb-cat" class="cc-select"><option value="">All Categories</option></select>
+    <select id="qb-mod" class="cc-select"><option value="">All Modules</option></select>
+    <select id="qb-top" class="cc-select"><option value="">All Topics</option></select>
+    <div class="flex gap-1.5">
+      <select id="qb-diff" class="cc-select w-1/3">
+        <option value="">Diff</option>
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <select id="qb-type" class="cc-select w-1/3">
+        <option value="">Type</option>
+        <option value="mcq">MCQ</option>
+        <option value="numerical">Num</option>
+      </select>
+      <select id="qb-status" class="cc-select w-1/3">
+        <option value="">Status</option>
+        <option value="published">Pub</option>
+        <option value="draft">Draft</option>
+        <option value="archived">Arch</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Table & Pagination -->
+  <div class="cc-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-line bg-elevated text-ink-muted">
+            <th class="py-3 px-4">Question</th>
+            <th class="py-3 px-3">Taxonomy</th>
+            <th class="py-3 px-3">Type &amp; Diff</th>
+            <th class="py-3 px-3">Status</th>
+            <th class="py-3 px-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="qb-tbody" class="divide-y divide-line">
+          <tr><td colspan="5" class="py-8 text-center text-ink-faint">Loading Question Bank...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="px-4 py-3 border-t border-line flex items-center justify-between text-xs text-ink-muted">
+      <span id="qb-pg-info">0 questions</span>
+      <div class="flex items-center gap-2">
+        <button id="qb-prev" type="button" class="cc-btn-secondary text-xs px-2.5 py-1">&larr; Prev</button>
+        <button id="qb-next" type="button" class="cc-btn-secondary text-xs px-2.5 py-1">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Question Add/Edit Modal -->
+<div id="q-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4">
+  <div class="cc-card max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 cc-modal-in">
+    <h3 id="q-modal-title" class="text-base font-semibold text-ink">Question Editor</h3>
+    <form id="q-form" class="space-y-3 text-xs">
+      <input id="qf-id" type="hidden" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Category *</label>
+          <select id="qf-cat" class="cc-select w-full"></select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Module *</label>
+          <select id="qf-mod" class="cc-select w-full"></select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Topic *</label>
+          <select id="qf-top" class="cc-select w-full"></select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="col-span-2 sm:col-span-2">
+          <label class="block text-ink-muted mb-1">Subtopic</label>
+          <input id="qf-subtopic" type="text" class="cc-input" placeholder="e.g. Successive Change" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Type *</label>
+          <select id="qf-type" class="cc-select w-full">
+            <option value="mcq">MCQ</option>
+            <option value="numerical">Numerical</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Difficulty *</label>
+          <select id="qf-diff" class="cc-select w-full">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Status *</label>
+          <select id="qf-status" class="cc-select w-full">
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-ink-muted mb-1">Question Text *</label>
+        <textarea id="qf-prompt" rows="3" required class="cc-input"></textarea>
+      </div>
+
+      <!-- MCQ Block -->
+      <div id="qf-mcq-block" class="space-y-2 rounded-md border border-line bg-elevated p-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div><label class="text-ink-muted">Option A *</label><input id="qf-opt-0" type="text" class="cc-input mt-0.5" /></div>
+          <div><label class="text-ink-muted">Option B *</label><input id="qf-opt-1" type="text" class="cc-input mt-0.5" /></div>
+          <div><label class="text-ink-muted">Option C</label><input id="qf-opt-2" type="text" class="cc-input mt-0.5" /></div>
+          <div><label class="text-ink-muted">Option D</label><input id="qf-opt-3" type="text" class="cc-input mt-0.5" /></div>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Correct Answer *</label>
+          <select id="qf-correct-idx" class="cc-select w-full max-w-xs">
+            <option value="0">Option A</option>
+            <option value="1">Option B</option>
+            <option value="2">Option C</option>
+            <option value="3">Option D</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Numerical Block -->
+      <div id="qf-num-block" class="hidden grid grid-cols-2 gap-3 rounded-md border border-line bg-elevated p-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Numerical Answer *</label>
+          <input id="qf-num-ans" type="text" class="cc-input tabular-nums" placeholder="e.g. 42.5" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Tolerance (+/-)</label>
+          <input id="qf-num-tol" type="text" class="cc-input tabular-nums" value="0.01" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-ink-muted mb-1">Explanation (required to Publish) *</label>
+        <textarea id="qf-expl" rows="2" class="cc-input"></textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-ink-muted mb-1">Step-by-Step Solution</label>
+          <textarea id="qf-approach" rows="2" class="cc-input"></textarea>
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Hint</label>
+          <textarea id="qf-hint" rows="2" class="cc-input"></textarea>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="col-span-2">
+          <label class="block text-ink-muted mb-1">Tags (comma separated)</label>
+          <input id="qf-tags" type="text" class="cc-input" placeholder="ratio, speed" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Time Limit (s)</label>
+          <input id="qf-time" type="number" min="10" value="60" class="cc-input" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Marks</label>
+          <input id="qf-marks" type="number" step="0.5" value="1" class="cc-input" />
+        </div>
+        <div>
+          <label class="block text-ink-muted mb-1">Neg Marks</label>
+          <input id="qf-neg" type="number" step="0.25" min="0" value="0" class="cc-input" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="qf-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Question</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const esc = CC.escapeHtml;
+  let tree = [];
+  let questionsCache = [];
+  let page = 1;
+  let totalPages = 1;
+
+  const searchEl = document.getElementById("qb-search");
+  const catEl = document.getElementById("qb-cat");
+  const modEl = document.getElementById("qb-mod");
+  const topEl = document.getElementById("qb-top");
+  const diffEl = document.getElementById("qb-diff");
+  const typeEl = document.getElementById("qb-type");
+  const statEl = document.getElementById("qb-status");
+  const qModal = document.getElementById("q-modal");
+
+  function syncCascadeSelects(cSel, mSel, tSel, includeAll) {
+    const cid = cSel.value ? Number(cSel.value) : null;
+    const mods = cid ? (tree.find((c) => c.id === cid)?.modules || []) : tree.flatMap((c) => c.modules || []);
+    mSel.innerHTML = (includeAll ? '<option value="">All Modules</option>' : "") + mods.map((m) => `<option value="${m.id}">${esc(m.code)}. ${esc(m.title)}</option>`).join("");
+    const mid = mSel.value ? Number(mSel.value) : null;
+    const topics = mid ? (mods.find((m) => m.id === mid)?.topics || []) : mods.flatMap((m) => m.topics || []);
+    tSel.innerHTML = (includeAll ? '<option value="">All Topics</option>' : "") + topics.map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join("");
+  }
+
+  async function initTaxonomy() {
+    const res = await CC.api("/api/admin/aptitude/syllabus");
+    tree = res.categories || [];
+    catEl.innerHTML = '<option value="">All Categories</option>' + tree.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    syncCascadeSelects(catEl, modEl, topEl, true);
+
+    const qCat = document.getElementById("qf-cat");
+    const qMod = document.getElementById("qf-mod");
+    const qTop = document.getElementById("qf-top");
+    qCat.innerHTML = tree.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+    syncCascadeSelects(qCat, qMod, qTop, false);
+    qCat.addEventListener("change", () => syncCascadeSelects(qCat, qMod, qTop, false));
+    qMod.addEventListener("change", () => {
+      const cat = tree.find((c) => c.id === Number(qCat.value));
+      const mod = (cat?.modules || []).find((m) => m.id === Number(qMod.value));
+      qTop.innerHTML = (mod?.topics || []).map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join("");
+    });
+  }
+
+  function currentFiltersQuery() {
+    return new URLSearchParams({
+      search: searchEl.value.trim(),
+      category_id: catEl.value,
+      module_id: modEl.value,
+      topic_id: topEl.value,
+      difficulty: diffEl.value,
+      question_type: typeEl.value,
+      status: statEl.value,
+      page: String(page),
+      per_page: "20",
+    });
+  }
+
+  async function loadQuestions() {
+    const res = await CC.api(`/api/admin/aptitude/questions?${currentFiltersQuery()}`);
+    questionsCache = res.questions || [];
+    const pg = res.pagination || {};
+    totalPages = pg.pages || 1;
+    document.getElementById("qb-pg-info").textContent = `${pg.total || 0} question(s) · Page ${pg.page || 1} of ${totalPages}`;
+    document.getElementById("qb-prev").disabled = page <= 1;
+    document.getElementById("qb-next").disabled = page >= totalPages;
+
+    const tbody = document.getElementById("qb-tbody");
+    if (!questionsCache.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-ink-faint">No matching questions found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = questionsCache
+      .map(
+        (q) => `
+      <tr class="hover:bg-elevated">
+        <td class="py-3 px-4 max-w-md">
+          <div class="font-medium text-ink line-clamp-2">${esc(q.prompt)}</div>
+          <div class="text-[11px] text-ink-faint mt-0.5">${q.subtopic ? esc(q.subtopic) + " · " : ""}#${q.id}</div>
+        </td>
+        <td class="py-3 px-3 text-ink-muted">
+          <div>${esc(q.category_name || "")}</div>
+          <div class="text-[11px] text-ink-faint">${esc(q.topic_title || "")}</div>
+        </td>
+        <td class="py-3 px-3 space-x-1 whitespace-nowrap">
+          <span class="cc-badge-neutral uppercase">${esc(q.question_type)}</span>
+          ${AptAdmin.diffBadge(q.difficulty)}
+        </td>
+        <td class="py-3 px-3">${AptAdmin.statusBadge(q.status)}</td>
+        <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+          <button type="button" data-prev="${q.id}" class="cc-btn-ghost px-2 py-1">Preview</button>
+          <button type="button" data-edit="${q.id}" class="cc-btn-ghost px-2 py-1">Edit</button>
+          <button type="button" data-dup="${q.id}" class="cc-btn-ghost px-2 py-1">Dup</button>
+          <button type="button" data-st="${q.id}" data-nst="${q.status === "published" ? "draft" : "published"}" class="cc-btn-ghost px-2 py-1">${q.status === "published" ? "Unpub" : "Pub"}</button>
+          <button type="button" data-del="${q.id}" class="cc-btn-ghost px-2 py-1 text-rose-400">Delete</button>
+        </td>
+      </tr>`
+      )
+      .join("");
+
+    tbody.querySelectorAll("[data-prev]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const q = questionsCache.find((x) => x.id === Number(b.dataset.prev));
+        if (q) AptAdmin.openQuestionsPreviewModal(`Preview Q#${q.id}`, [q]);
+      })
+    );
+    tbody.querySelectorAll("[data-edit]").forEach((b) =>
+      b.addEventListener("click", () => openQuestionModal(questionsCache.find((x) => x.id === Number(b.dataset.edit))))
+    );
+    tbody.querySelectorAll("[data-dup]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        await CC.api(`/api/admin/aptitude/questions/${b.dataset.dup}/duplicate`, { method: "POST", body: {} });
+        CC.toast("Duplicated as Draft.", "success");
+        loadQuestions();
+      })
+    );
+    tbody.querySelectorAll("[data-st]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        try {
+          await CC.api(`/api/admin/aptitude/questions/${b.dataset.st}/status`, { method: "PATCH", body: { status: b.dataset.nst } });
+          CC.toast(`Status updated to ${b.dataset.nst}.`, "success");
+          loadQuestions();
+        } catch (err) { CC.toast(err.message, "error"); }
+      })
+    );
+    tbody.querySelectorAll("[data-del]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const ok = await CC.confirm({
+          title: "Delete / Archive Question",
+          message: `Remove Q#${b.dataset.del}? Questions used in student attempts or mocks will be archived safely to protect historical results.`,
+          confirmLabel: "Confirm",
+          danger: true,
+        });
+        if (!ok) return;
+        const res = await CC.api(`/api/admin/aptitude/questions/${b.dataset.del}`, { method: "DELETE" });
+        CC.toast(res.message, "success");
+        loadQuestions();
+      })
+    );
+  }
+
+  function toggleTypeBlocks() {
+    const isNum = document.getElementById("qf-type").value === "numerical";
+    document.getElementById("qf-mcq-block").classList.toggle("hidden", isNum);
+    document.getElementById("qf-num-block").classList.toggle("hidden", !isNum);
+  }
+  document.getElementById("qf-type").addEventListener("change", toggleTypeBlocks);
+  document.getElementById("qf-cancel").addEventListener("click", () => { qModal.classList.add("hidden"); qModal.classList.remove("flex"); });
+
+  function openQuestionModal(q) {
+    document.getElementById("q-modal-title").textContent = q ? `Edit Question #${q.id}` : "Add New Question";
+    document.getElementById("qf-id").value = q ? q.id : "";
+    const qCat = document.getElementById("qf-cat");
+    const qMod = document.getElementById("qf-mod");
+    const qTop = document.getElementById("qf-top");
+    if (q?.category_id) {
+      qCat.value = String(q.category_id);
+      syncCascadeSelects(qCat, qMod, qTop, false);
+      if (q.module_id) qMod.value = String(q.module_id);
+      const cat = tree.find((c) => c.id === Number(qCat.value));
+      const mod = (cat?.modules || []).find((m) => m.id === Number(qMod.value));
+      if (mod) qTop.innerHTML = (mod.topics || []).map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join("");
+      if (q.topic_id) qTop.value = String(q.topic_id);
+    }
+    document.getElementById("qf-subtopic").value = q?.subtopic || "";
+    document.getElementById("qf-type").value = q?.question_type || "mcq";
+    document.getElementById("qf-diff").value = q?.difficulty || "medium";
+    document.getElementById("qf-status").value = q?.status || "draft";
+    document.getElementById("qf-prompt").value = q?.prompt || "";
+    const opts = q?.options || [];
+    for (let i = 0; i < 4; i++) document.getElementById(`qf-opt-${i}`).value = opts[i] || "";
+    document.getElementById("qf-correct-idx").value = String(q?.correct_option_index ?? 0);
+    document.getElementById("qf-num-ans").value = q?.numerical_answer ?? "";
+    document.getElementById("qf-num-tol").value = q?.numerical_tolerance ?? "0.01";
+    document.getElementById("qf-expl").value = q?.explanation || "";
+    document.getElementById("qf-approach").value = q?.approach || "";
+    document.getElementById("qf-hint").value = q?.hint || "";
+    document.getElementById("qf-tags").value = (q?.tags || []).join(", ");
+    document.getElementById("qf-time").value = q?.time_limit_seconds || 60;
+    document.getElementById("qf-marks").value = q?.marks ?? 1;
+    document.getElementById("qf-neg").value = q?.negative_marks ?? 0;
+    toggleTypeBlocks();
+    qModal.classList.remove("hidden");
+    qModal.classList.add("flex");
+  }
+
+  document.getElementById("qb-add-btn").addEventListener("click", () => openQuestionModal(null));
+  document.getElementById("q-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const qid = document.getElementById("qf-id").value;
+    const qtype = document.getElementById("qf-type").value;
+    const body = {
+      topic_id: Number(document.getElementById("qf-top").value),
+      subtopic: document.getElementById("qf-subtopic").value,
+      question_type: qtype,
+      difficulty: document.getElementById("qf-diff").value,
+      status: document.getElementById("qf-status").value,
+      prompt: document.getElementById("qf-prompt").value,
+      options: qtype === "mcq" ? [0, 1, 2, 3].map((i) => document.getElementById(`qf-opt-${i}`).value).filter((v) => v.trim()) : [],
+      correct_option_index: qtype === "mcq" ? Number(document.getElementById("qf-correct-idx").value) : null,
+      numerical_answer: qtype === "numerical" ? document.getElementById("qf-num-ans").value : null,
+      numerical_tolerance: qtype === "numerical" ? Number(document.getElementById("qf-num-tol").value || 0.01) : 0.01,
+      explanation: document.getElementById("qf-expl").value,
+      approach: document.getElementById("qf-approach").value,
+      hint: document.getElementById("qf-hint").value,
+      tags: document.getElementById("qf-tags").value,
+      time_limit_seconds: Number(document.getElementById("qf-time").value || 60),
+      marks: Number(document.getElementById("qf-marks").value || 1),
+      negative_marks: Number(document.getElementById("qf-neg").value || 0),
+    };
+    try {
+      await CC.api(qid ? `/api/admin/aptitude/questions/${qid}` : "/api/admin/aptitude/questions", {
+        method: qid ? "PUT" : "POST",
+        body,
+      });
+      qModal.classList.add("hidden");
+      qModal.classList.remove("flex");
+      CC.toast("Question saved.", "success");
+      loadQuestions();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  document.getElementById("qb-prev").addEventListener("click", () => { if (page > 1) { page--; loadQuestions(); } });
+  document.getElementById("qb-next").addEventListener("click", () => { if (page < totalPages) { page++; loadQuestions(); } });
+
+  document.getElementById("qb-export-csv").addEventListener("click", () => { window.location.href = `/api/admin/aptitude/questions/export?format=csv&${currentFiltersQuery()}`; });
+  document.getElementById("qb-export-xlsx").addEventListener("click", () => { window.location.href = `/api/admin/aptitude/questions/export?format=xlsx&${currentFiltersQuery()}`; });
+
+  catEl.addEventListener("change", () => { page = 1; syncCascadeSelects(catEl, modEl, topEl, true); loadQuestions(); });
+  modEl.addEventListener("change", () => {
+    page = 1;
+    const mods = catEl.value ? (tree.find((c) => c.id === Number(catEl.value))?.modules || []) : tree.flatMap((c) => c.modules || []);
+    const mid = modEl.value ? Number(modEl.value) : null;
+    const topics = mid ? (mods.find((m) => m.id === mid)?.topics || []) : mods.flatMap((m) => m.topics || []);
+    topEl.innerHTML = '<option value="">All Topics</option>' + topics.map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join("");
+    loadQuestions();
+  });
+  [topEl, diffEl, typeEl, statEl].forEach((el) => el.addEventListener("change", () => { page = 1; loadQuestions(); }));
+  searchEl.addEventListener("input", () => { page = 1; loadQuestions(); });
+
+  await initTaxonomy();
+  loadQuestions();
+});
+</script>
+{% endblock %}

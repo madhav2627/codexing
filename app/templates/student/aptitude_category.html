@@ -1,0 +1,179 @@
+{% extends "app_shell.html" %}
+{% block title %}Aptitude Category{% endblock %}
+{% block page_heading %}Aptitude Syllabus{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Breadcrumb & Header -->
+  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 cc-animate-in">
+    <div>
+      <div class="flex items-center gap-2 text-xs text-ink-muted mb-1">
+        <a href="/aptitude" class="hover:text-ink transition-colors">Aptitude Arena</a>
+        <span>/</span>
+        <span id="cat-breadcrumb" class="text-accent font-medium">Category</span>
+      </div>
+      <h2 id="cat-title" class="text-xl sm:text-2xl font-semibold tracking-tight text-ink">Loading category...</h2>
+      <p id="cat-desc" class="mt-1 text-sm text-ink-muted max-w-2xl"></p>
+    </div>
+
+    <div class="flex items-center gap-3 shrink-0">
+      <div class="text-right">
+        <div class="text-xs text-ink-muted">Category Progress</div>
+        <div id="cat-progress-label" class="text-sm font-semibold text-ink tabular-nums">0 / 0 Topics</div>
+      </div>
+      <button id="cat-sectional-btn" type="button" class="cc-btn-primary text-xs sm:text-sm">
+        Launch Sectional Test
+      </button>
+    </div>
+  </div>
+
+  <!-- Progress Bar & Filters -->
+  <div class="cc-card p-4 space-y-4 cc-animate-in">
+    <div class="apt-progress-track"><div id="cat-progress-bar" class="apt-progress-fill" style="width:0%"></div></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <input id="flt-search" type="search" class="cc-input" placeholder="Search topics (e.g. Percentages, Venn)..." />
+      <select id="flt-priority" class="cc-select">
+        <option value="all">Priority: All Levels</option>
+        <option value="core">Core Priority</option>
+        <option value="intermediate">Intermediate</option>
+        <option value="advanced">Advanced</option>
+      </select>
+      <select id="flt-status" class="cc-select">
+        <option value="all">Status: All Topics</option>
+        <option value="not_started">Not Started</option>
+        <option value="in_progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select id="flt-difficulty" class="cc-select">
+        <option value="all">Questions: Any Difficulty</option>
+        <option value="easy">Includes Easy</option>
+        <option value="medium">Includes Medium</option>
+        <option value="hard">Includes Hard</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Modules & Topics Container -->
+  <div id="modules-container" class="space-y-4">
+    <div class="cc-skeleton h-32"></div>
+    <div class="cc-skeleton h-32"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const categorySlug = {{ category_slug|tojson }};
+  const esc = CC.escapeHtml;
+
+  const searchEl = document.getElementById("flt-search");
+  const prioEl = document.getElementById("flt-priority");
+  const statEl = document.getElementById("flt-status");
+  const diffEl = document.getElementById("flt-difficulty");
+
+  let debounceTimer = null;
+
+  async function loadCategory() {
+    const params = new URLSearchParams({
+      search: searchEl.value.trim(),
+      priority: prioEl.value,
+      status: statEl.value,
+      difficulty: diffEl.value,
+    });
+    try {
+      const data = await CC.api(`/api/aptitude/categories/${encodeURIComponent(categorySlug)}?${params}`);
+      const cat = data.category;
+      const stats = data.stats;
+
+      document.getElementById("cat-breadcrumb").textContent = cat.name;
+      document.getElementById("cat-title").textContent = cat.name;
+      document.getElementById("cat-desc").textContent = cat.description || cat.subtitle;
+      document.getElementById("cat-progress-label").textContent = `${stats.completed_topics} / ${stats.total_topics} Topics (${stats.progress_pct}%)`;
+      document.getElementById("cat-progress-bar").style.width = `${stats.progress_pct}%`;
+
+      const mods = data.modules || [];
+      if (!mods.length) {
+        document.getElementById("modules-container").innerHTML =
+          '<div class="cc-card p-8 text-center text-sm text-ink-muted">No topics match those filters. Try clearing your search or switching filters.</div>';
+        return;
+      }
+
+      document.getElementById("modules-container").innerHTML = mods
+        .map(
+          (m) => `
+        <details open class="cc-card overflow-hidden cc-animate-in">
+          <summary class="px-5 py-4 flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:bg-elevated transition-colors select-none">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-7 h-7 rounded-md bg-accent-subtle text-accent text-xs font-bold flex items-center justify-center shrink-0">${esc(m.code)}</span>
+              <div class="min-w-0">
+                <h3 class="text-sm sm:text-base font-semibold text-ink truncate">${esc(m.title)}</h3>
+                <p class="text-xs text-ink-muted truncate">${esc(m.description)}</p>
+              </div>
+            </div>
+            <span class="text-xs text-ink-muted tabular-nums">${(m.topics || []).length} topics &middot; ${m.completed_count || 0} completed</span>
+          </summary>
+
+          <div class="border-t border-line divide-y divide-line">
+            ${(m.topics || [])
+              .map((t) => {
+                const p = t.progress;
+                const qc = t.question_counts || {};
+                return `
+                <a href="/aptitude/topic/${esc(t.slug)}" class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-elevated transition-colors block">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-mono text-ink-faint tabular-nums">#${t.topic_number}</span>
+                      <span class="text-sm font-semibold text-ink">${esc(t.title)}</span>
+                      ${AptitudeUI.priorityBadge(t.priority_level)}
+                      ${p ? AptitudeUI.statusPill(p.status) : ""}
+                    </div>
+                    <p class="text-xs text-ink-muted line-clamp-1">${esc(t.summary)}</p>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0 text-xs">
+                    <span class="text-ink-faint tabular-nums">${qc.total || 0} Qs (${qc.easy || 0}E / ${qc.medium || 0}M / ${qc.hard || 0}H)</span>
+                    ${p && p.questions_attempted > 0 ? `<span class="font-semibold text-emerald-500 tabular-nums">${p.accuracy_pct}%</span>` : ""}
+                    <span class="font-medium text-accent">Study &rarr;</span>
+                  </div>
+                </a>`;
+              })
+              .join("")}
+          </div>
+        </details>`
+        )
+        .join("");
+    } catch (err) {
+      CC.toast(err.message || "Failed to load category syllabus.", "error");
+    }
+  }
+
+  document.getElementById("cat-sectional-btn").addEventListener("click", async () => {
+    try {
+      const data = await CC.api("/api/aptitude/sessions", {
+        method: "POST",
+        body: JSON.stringify({
+          mode: "sectional_test",
+          category_slug: categorySlug,
+          question_count: 15,
+          time_limit_minutes: 20,
+        }),
+      });
+      if (data?.session?.id) {
+        window.location.href = `/aptitude/test/${data.session.id}`;
+      }
+    } catch (err) {
+      CC.toast(err.message || "Could not launch sectional test.", "error");
+    }
+  });
+
+  searchEl.addEventListener("input", () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(loadCategory, 220);
+  });
+  [prioEl, statEl, diffEl].forEach((el) => el.addEventListener("change", loadCategory));
+
+  loadCategory();
+});
+</script>
+{% endblock %}

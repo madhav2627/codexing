@@ -137,14 +137,33 @@
       headers['X-CSRF-Token'] = getCsrfToken();
     }
 
-    var resp = await fetch(url, {
-      method: method,
-      headers: headers,
-      body: options.body && !(options.body instanceof FormData) && typeof options.body !== 'string'
-        ? JSON.stringify(options.body)
-        : options.body,
-      credentials: 'same-origin',
-    });
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timeoutMs = Number(options.timeoutMs || 145000);
+    var timerId = (controller && timeoutMs > 0)
+      ? setTimeout(function () { controller.abort(); }, timeoutMs)
+      : null;
+
+    var resp;
+    try {
+      resp = await fetch(url, {
+        method: method,
+        headers: headers,
+        body: options.body && !(options.body instanceof FormData) && typeof options.body !== 'string'
+          ? JSON.stringify(options.body)
+          : options.body,
+        credentials: 'same-origin',
+        signal: controller ? controller.signal : undefined,
+      });
+    } catch (fetchErr) {
+      if (timerId) clearTimeout(timerId);
+      if (fetchErr && fetchErr.name === 'AbortError') {
+        var timeoutErr = new Error('Frontend request timeout after ' + Math.round(timeoutMs / 1000) + 's waiting for server response.');
+        timeoutErr.status = 408;
+        throw timeoutErr;
+      }
+      throw fetchErr;
+    }
+    if (timerId) clearTimeout(timerId);
 
     var data = null;
     var ct = resp.headers.get('content-type') || '';

@@ -36,6 +36,22 @@ from app.models.community import (
     IDESession,
     Notification,
 )
+from app.models.aptitude import (
+    AdminAuditLog,
+    AptitudeAIConfig,
+    AptitudeAttempt,
+    AptitudeCategory,
+    AptitudeDailyChallenge,
+    AptitudeMockTest,
+    AptitudeModule,
+    AptitudeQuestion,
+    AptitudeSession,
+    AptitudeTopic,
+    AptitudeTopicProgress,
+    AptitudeUploadedDocument,
+    AptitudeUserDaily,
+    AptitudeUserStats,
+)
 
 __all__ = [
     "utcnow",
@@ -73,4 +89,18 @@ __all__ = [
     "ActivityFeed",
     "CodeSnippet",
     "IDESession",
+    "AdminAuditLog",
+    "AptitudeAIConfig",
+    "AptitudeCategory",
+    "AptitudeModule",
+    "AptitudeTopic",
+    "AptitudeTopicProgress",
+    "AptitudeUploadedDocument",
+    "AptitudeQuestion",
+    "AptitudeMockTest",
+    "AptitudeSession",
+    "AptitudeAttempt",
+    "AptitudeDailyChallenge",
+    "AptitudeUserDaily",
+    "AptitudeUserStats",
 ]

@@ -280,6 +280,31 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  .apt-progress-track {
+    @apply w-full h-2 rounded-full bg-subtle overflow-hidden;
+  }
+
+  .apt-progress-fill {
+    @apply h-full rounded-full bg-accent transition-all duration-500 ease-out;
+  }
+
+  .apt-option-card {
+    @apply w-full text-left flex items-start gap-3 px-4 py-3 rounded-lg border border-line bg-elevated
+           hover:border-accent/50 hover:bg-subtle transition-all duration-150 cursor-pointer;
+  }
+
+  .apt-option-selected {
+    @apply border-accent bg-accent-subtle text-ink ring-1 ring-accent/30;
+  }
+
+  .apt-option-correct {
+    @apply border-emerald-500/60 bg-emerald-500/10 text-ink;
+  }
+
+  .apt-option-wrong {
+    @apply border-rose-500/60 bg-rose-500/10 text-ink;
+  }
 }
 
 .cc-animate-in {

@@ -1,0 +1,483 @@
+{% extends "app_shell.html" %}
+{% block title %}Aptitude Test{% endblock %}
+{% block page_heading %}Aptitude Test Session{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Session Top Header -->
+  <div class="cc-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 cc-animate-in">
+    <div>
+      <div class="flex items-center gap-2 text-xs text-ink-muted mb-1">
+        <a href="/aptitude" class="hover:text-ink">&larr; Aptitude Arena</a>
+        <span>/</span>
+        <span id="sess-mode-pill" class="cc-badge-accent capitalize">Session</span>
+      </div>
+      <h2 id="sess-title" class="text-lg sm:text-xl font-semibold text-ink">Loading session...</h2>
+    </div>
+
+    <div id="sess-active-controls" class="flex items-center gap-3 shrink-0">
+      <div id="sess-timer-box" class="hidden rounded-lg border border-line bg-elevated px-3.5 py-2 text-center">
+        <div class="text-[10px] uppercase tracking-wider text-ink-faint">Time Left</div>
+        <div id="sess-timer" class="text-base font-mono font-semibold text-ink tabular-nums">00:00</div>
+      </div>
+      <button id="sess-submit-btn" type="button" class="cc-btn-primary text-xs sm:text-sm">Submit Test</button>
+    </div>
+  </div>
+
+  <!-- ACTIVE TEST RUNNER VIEW -->
+  <div id="runner-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 cc-card p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="run-q-idx" class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Question 1</span>
+          <span id="run-q-diff"></span>
+          <span id="run-q-topic" class="cc-badge-neutral"></span>
+        </div>
+        <button id="run-mark-btn" type="button" class="cc-btn-ghost text-xs px-2.5 py-1">Mark for Review</button>
+      </div>
+
+      <p id="run-q-prompt" class="text-sm sm:text-base text-ink font-medium leading-relaxed whitespace-pre-line"></p>
+      <div id="run-q-visual"></div>
+      <div id="run-q-inputs" class="space-y-2.5 pt-1"></div>
+
+      <div id="run-hint-box" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-ink">
+        <strong class="text-amber-500">Hint:</strong> <span id="run-hint-text"></span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line">
+        <div class="flex items-center gap-2">
+          <button id="run-prev-btn" type="button" class="cc-btn-secondary text-xs px-3 py-1.5">&larr; Previous</button>
+          <button id="run-clear-btn" type="button" class="cc-btn-ghost text-xs px-3 py-1.5">Clear Answer</button>
+          <button id="run-hint-btn" type="button" class="cc-btn-ghost text-xs px-3 py-1.5">Hint</button>
+        </div>
+        <button id="run-next-btn" type="button" class="cc-btn-primary text-xs sm:text-sm px-4 py-2">Save &amp; Next &rarr;</button>
+      </div>
+    </div>
+
+    <!-- Question Palette Sidebar -->
+    <aside class="lg:col-span-4 cc-card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Question Palette</h3>
+        <span id="pal-progress" class="text-xs text-ink-muted tabular-nums">0 / 0</span>
+      </div>
+      <div id="pal-grid" class="grid grid-cols-5 gap-2"></div>
+      <div class="border-t border-line pt-3 grid grid-cols-3 gap-2 text-[11px] text-ink-muted">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500/25 border border-emerald-500/50"></span> Answered</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500/25 border border-amber-500/50"></span> Marked</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-elevated border border-line"></span> Unvisited</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- POST-SUBMISSION PERFORMANCE REPORT VIEW -->
+  <div id="report-view" class="hidden space-y-6 cc-animate-in">
+    <!-- Score Hero -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="cc-card p-4">
+        <div class="text-xs text-ink-muted">Score</div>
+        <div id="rep-score" class="mt-1 text-2xl font-semibold text-ink tabular-nums">0 / 0</div>
+        <div id="rep-counts" class="mt-1 text-xs text-ink-faint tabular-nums"></div>
+      </div>
+      <div class="cc-card p-4">
+        <div class="text-xs text-ink-muted">Accuracy</div>
+        <div id="rep-acc" class="mt-1 text-2xl font-semibold text-emerald-500 tabular-nums">0%</div>
+        <div class="mt-2 apt-progress-track"><div id="rep-acc-bar" class="apt-progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="cc-card p-4">
+        <div class="text-xs text-ink-muted">Time Spent</div>
+        <div id="rep-time" class="mt-1 text-2xl font-semibold text-ink tabular-nums">00:00</div>
+        <div class="mt-1 text-xs text-ink-faint">Total session duration</div>
+      </div>
+      <div class="cc-card p-4">
+        <div class="text-xs text-ink-muted">Points Awarded</div>
+        <div id="rep-xp" class="mt-1 text-2xl font-semibold text-accent tabular-nums">+0</div>
+        <div id="rep-actions" class="mt-2"></div>
+      </div>
+    </div>
+
+    <!-- Breakdown Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="cc-card p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-ink">Section Breakdown</h3>
+        <div id="rep-sections" class="space-y-3"></div>
+      </div>
+      <div class="cc-card p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-ink">Topics to Revise</h3>
+        <div id="rep-weak" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+
+    <!-- Solution Review -->
+    <div class="cc-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-base font-semibold text-ink">Detailed Solution Review</h3>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-rflt="all" class="rflt-btn cc-badge-accent cursor-pointer px-3 py-1">All</button>
+          <button type="button" data-rflt="incorrect" class="rflt-btn cc-badge-neutral cursor-pointer px-3 py-1">Incorrect</button>
+          <button type="button" data-rflt="correct" class="rflt-btn cc-badge-neutral cursor-pointer px-3 py-1">Correct</button>
+          <button type="button" data-rflt="unattempted" class="rflt-btn cc-badge-neutral cursor-pointer px-3 py-1">Unattempted</button>
+        </div>
+      </div>
+      <div id="rep-questions" class="space-y-4"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const sessionId = {{ session_id|tojson }};
+  const esc = CC.escapeHtml;
+
+  let sessData = null;
+  let questions = [];
+  let choices = {};
+  let marked = new Set();
+  let currentIdx = 0;
+  let elapsedSeconds = 0;
+  let timerHandle = null;
+  let submitting = false;
+
+  function isAnswered(qid) {
+    const c = choices[String(qid)];
+    if (!c) return false;
+    if (c.selected_option_index !== undefined && c.selected_option_index !== null) return true;
+    if (c.numerical_input !== undefined && String(c.numerical_input).trim() !== "") return true;
+    return false;
+  }
+
+  async function syncState() {
+    if (!sessData || sessData.status !== "in_progress") return;
+    try {
+      await CC.api(`/api/aptitude/sessions/${sessionId}/state`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          choices,
+          marked: Array.from(marked),
+          time_taken_seconds: elapsedSeconds,
+        }),
+      });
+    } catch (_) {}
+  }
+
+  function renderPalette() {
+    const answeredCount = questions.filter((q) => isAnswered(q.id)).length;
+    document.getElementById("pal-progress").textContent = `${answeredCount} / ${questions.length} Answered`;
+
+    document.getElementById("pal-grid").innerHTML = questions
+      .map((q, idx) => {
+        const active = idx === currentIdx;
+        const ans = isAnswered(q.id);
+        const mk = marked.has(q.id);
+        let cls = "border-line bg-elevated text-ink-muted";
+        if (mk) cls = "border-amber-500/50 bg-amber-500/20 text-amber-500";
+        else if (ans) cls = "border-emerald-500/50 bg-emerald-500/20 text-emerald-500";
+        if (active) cls += " ring-2 ring-accent text-ink font-semibold";
+        return `<button type="button" data-pidx="${idx}" class="h-9 rounded-md border text-xs tabular-nums transition-all cursor-pointer ${cls}">${idx + 1}</button>`;
+      })
+      .join("");
+
+    document.querySelectorAll("[data-pidx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentIdx = Number(btn.dataset.pidx);
+        renderRunnerQuestion();
+      });
+    });
+  }
+
+  function renderRunnerQuestion() {
+    renderPalette();
+    const q = questions[currentIdx];
+    if (!q) return;
+
+    document.getElementById("run-q-idx").textContent = `Question ${currentIdx + 1} of ${questions.length}`;
+    document.getElementById("run-q-diff").innerHTML = AptitudeUI.diffBadge(q.difficulty);
+    document.getElementById("run-q-topic").textContent = q.topic_title || "";
+    document.getElementById("run-q-prompt").textContent = q.prompt;
+    document.getElementById("run-q-visual").innerHTML = AptitudeUI.renderVisual(q.visual_spec);
+    document.getElementById("run-hint-box").classList.add("hidden");
+
+    const markBtn = document.getElementById("run-mark-btn");
+    markBtn.textContent = marked.has(q.id) ? "Unmark Review" : "Mark for Review";
+    markBtn.classList.toggle("text-amber-500", marked.has(q.id));
+
+    document.getElementById("run-prev-btn").disabled = currentIdx === 0;
+    document.getElementById("run-next-btn").textContent =
+      currentIdx === questions.length - 1 ? "Save & Stay" : "Save & Next →";
+
+    const inputsEl = document.getElementById("run-q-inputs");
+    const saved = choices[String(q.id)] || {};
+
+    if (q.question_type === "numerical") {
+      inputsEl.innerHTML = `
+        <div>
+          <label class="block text-xs text-ink-muted mb-1">Numerical Value:</label>
+          <input id="run-num-input" type="text" class="cc-input max-w-xs tabular-nums" value="${saved.numerical_input ? esc(saved.numerical_input) : ""}" placeholder="Enter answer..." />
+        </div>`;
+      document.getElementById("run-num-input").addEventListener("input", (e) => {
+        const val = e.target.value;
+        if (val.trim() === "") delete choices[String(q.id)];
+        else choices[String(q.id)] = { numerical_input: val };
+        renderPalette();
+      });
+    } else {
+      inputsEl.innerHTML = (q.options || [])
+        .map((opt, idx) => {
+          const letter = String.fromCharCode(65 + idx);
+          const sel = saved.selected_option_index === idx ? "apt-option-selected" : "";
+          return `
+            <button type="button" data-ropt="${idx}" class="apt-option-card ${sel}">
+              <span class="w-6 h-6 rounded-md border border-line bg-surface flex items-center justify-center text-xs font-semibold shrink-0">${letter}</span>
+              <span class="text-sm leading-relaxed">${esc(opt)}</span>
+            </button>`;
+        })
+        .join("");
+
+      inputsEl.querySelectorAll("[data-ropt]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          choices[String(q.id)] = { selected_option_index: Number(btn.dataset.ropt) };
+          renderRunnerQuestion();
+          syncState();
+        });
+      });
+    }
+  }
+
+  async function submitSession(auto = false) {
+    if (submitting) return;
+    if (!auto) {
+      const answeredCount = questions.filter((q) => isAnswered(q.id)).length;
+      const ok = await CC.confirm({
+        title: "Submit Aptitude Test?",
+        message: `You answered ${answeredCount} of ${questions.length} questions. Once submitted, solutions will be unlocked.`,
+        confirmText: "Submit Now",
+      });
+      if (!ok) return;
+    }
+    submitting = true;
+    clearInterval(timerHandle);
+    try {
+      const data = await CC.api(`/api/aptitude/sessions/${sessionId}/submit`, {
+        method: "POST",
+        body: JSON.stringify({
+          choices,
+          marked: Array.from(marked),
+          time_taken_seconds: elapsedSeconds,
+        }),
+      });
+      if ((data.unlocked_badges || []).length) {
+        data.unlocked_badges.forEach((b) => CC.toast(`Badge Unlocked: ${b.title || b.name}!`, "success"));
+      }
+      renderReportView(data);
+    } catch (err) {
+      submitting = false;
+      CC.toast(err.message || "Submission failed.", "error");
+    }
+  }
+
+  function renderReportView(data) {
+    sessData = data.session;
+    questions = data.questions || [];
+    choices = (data.answers || {}).choices || {};
+    const rep = sessData.report || {};
+
+    document.getElementById("runner-view").classList.add("hidden");
+    document.getElementById("sess-active-controls").classList.add("hidden");
+    document.getElementById("report-view").classList.remove("hidden");
+    document.getElementById("sess-title").textContent = sessData.title;
+    document.getElementById("sess-mode-pill").textContent = sessData.mode.replace("_", " ");
+
+    document.getElementById("rep-score").textContent = `${sessData.correct_count} / ${sessData.total_questions}`;
+    document.getElementById("rep-counts").textContent = `${sessData.correct_count} correct · ${sessData.incorrect_count} wrong · ${sessData.unattempted_count} skipped`;
+    document.getElementById("rep-acc").textContent = `${sessData.accuracy_pct}%`;
+    document.getElementById("rep-acc-bar").style.width = `${sessData.accuracy_pct}%`;
+    document.getElementById("rep-time").textContent = AptitudeUI.formatDuration(sessData.time_taken_seconds);
+    document.getElementById("rep-xp").textContent = `+${sessData.points_awarded || 0} pts`;
+
+    const actionsEl = document.getElementById("rep-actions");
+    if (sessData.mode === "daily_challenge" && sessData.correct_count < sessData.total_questions) {
+      actionsEl.innerHTML = '<button id="retry-daily-btn" type="button" class="text-xs font-medium text-accent hover:underline">Retry Daily Challenge &rarr;</button>';
+      document.getElementById("retry-daily-btn").addEventListener("click", async () => {
+        const res = await CC.api("/api/aptitude/sessions", {
+          method: "POST",
+          body: JSON.stringify({ mode: "daily_challenge" }),
+        });
+        if (res?.session?.id) window.location.href = `/aptitude/test/${res.session.id}`;
+      });
+    } else {
+      actionsEl.innerHTML = '<a href="/aptitude" class="text-xs font-medium text-accent hover:underline">Back to Arena &rarr;</a>';
+    }
+
+    document.getElementById("rep-sections").innerHTML = (rep.section_breakdown || [])
+      .map(
+        (s) => `
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-ink">${esc(s.name)}</span>
+            <span class="text-ink-muted tabular-nums">${s.correct}/${s.total} (${s.accuracy_pct}%)</span>
+          </div>
+          <div class="apt-progress-track"><div class="apt-progress-fill" style="width:${s.accuracy_pct}%"></div></div>
+        </div>`
+      )
+      .join("");
+
+    const weak = rep.weak_topics || [];
+    document.getElementById("rep-weak").innerHTML = weak.length
+      ? weak
+          .map(
+            (w) => `
+          <a href="/aptitude/topic/${esc(w.slug)}" class="flex items-center justify-between rounded-md border border-rose-500/25 bg-rose-500/5 px-3 py-2 hover:border-rose-500/50 transition-colors">
+            <span class="font-medium text-ink">${esc(w.title)}</span>
+            <span class="text-rose-500 font-semibold tabular-nums">${w.accuracy_pct}% &middot; Revise &rarr;</span>
+          </a>`
+          )
+          .join("")
+      : '<p class="text-emerald-500">Clean sweep across all tested topics in this session!</p>';
+
+    const perQ = rep.per_question || {};
+    function renderReviewList(filter) {
+      const items = questions
+        .map((q, idx) => ({ q, idx, res: perQ[String(q.id)] || { status: "unattempted" } }))
+        .filter((item) => filter === "all" || item.res.status === filter);
+
+      document.getElementById("rep-questions").innerHTML = items.length
+        ? items
+            .map(({ q, idx, res }) => {
+              const badgeCls =
+                res.status === "correct"
+                  ? "cc-badge-easy"
+                  : res.status === "incorrect"
+                  ? "cc-badge-hard"
+                  : "cc-badge-neutral";
+              const userStr =
+                q.question_type === "numerical"
+                  ? res.numerical_input ?? "Unattempted"
+                  : res.selected_option_index !== null && res.selected_option_index !== undefined
+                  ? `Option ${String.fromCharCode(65 + Number(res.selected_option_index))}`
+                  : "Unattempted";
+              return `
+                <div class="rounded-lg border border-line bg-elevated p-4 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-semibold text-ink-muted">Q${idx + 1}</span>
+                      ${AptitudeUI.diffBadge(q.difficulty)}
+                      <span class="${badgeCls} capitalize">${esc(res.status)}</span>
+                    </div>
+                    <span class="text-xs text-ink-faint">Your answer: <strong class="text-ink">${esc(userStr)}</strong></span>
+                  </div>
+                  <p class="text-sm text-ink font-medium whitespace-pre-line">${esc(q.prompt)}</p>
+                  ${AptitudeUI.renderVisual(q.visual_spec)}
+                  ${AptitudeUI.renderSolutionBox(q)}
+                </div>`;
+            })
+            .join("")
+        : '<p class="text-xs text-ink-faint text-center py-6">No questions match that review filter.</p>';
+    }
+
+    document.querySelectorAll(".rflt-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const f = btn.dataset.rflt;
+        document.querySelectorAll(".rflt-btn").forEach((b) => {
+          b.className = `rflt-btn cursor-pointer px-3 py-1 ${b.dataset.rflt === f ? "cc-badge-accent" : "cc-badge-neutral"}`;
+        });
+        renderReviewList(f);
+      });
+    });
+
+    renderReviewList("all");
+  }
+
+  // Bind controls
+  document.getElementById("run-prev-btn").addEventListener("click", () => {
+    if (currentIdx > 0) {
+      currentIdx--;
+      renderRunnerQuestion();
+    }
+  });
+  document.getElementById("run-next-btn").addEventListener("click", () => {
+    syncState();
+    if (currentIdx < questions.length - 1) {
+      currentIdx++;
+      renderRunnerQuestion();
+    }
+  });
+  document.getElementById("run-clear-btn").addEventListener("click", () => {
+    const q = questions[currentIdx];
+    if (q) {
+      delete choices[String(q.id)];
+      renderRunnerQuestion();
+      syncState();
+    }
+  });
+  document.getElementById("run-mark-btn").addEventListener("click", () => {
+    const q = questions[currentIdx];
+    if (q) {
+      if (marked.has(q.id)) marked.delete(q.id);
+      else marked.add(q.id);
+      renderRunnerQuestion();
+      syncState();
+    }
+  });
+  document.getElementById("run-hint-btn").addEventListener("click", async () => {
+    const q = questions[currentIdx];
+    if (!q) return;
+    try {
+      const res = await CC.api(`/api/aptitude/questions/${q.id}/hint`);
+      document.getElementById("run-hint-text").textContent = res.hint;
+      document.getElementById("run-hint-box").classList.remove("hidden");
+    } catch (err) {
+      CC.toast(err.message || "Could not load hint.", "error");
+    }
+  });
+  document.getElementById("sess-submit-btn").addEventListener("click", () => submitSession(false));
+
+  // Initial Fetch
+  try {
+    const data = await CC.api(`/api/aptitude/sessions/${sessionId}`);
+    sessData = data.session;
+    questions = data.questions || [];
+    choices = (data.answers || {}).choices || {};
+    marked = new Set(((data.answers || {}).marked || []).map(Number));
+    elapsedSeconds = Number(sessData.time_taken_seconds || 0);
+
+    if (sessData.status === "submitted") {
+      renderReportView(data);
+      return;
+    }
+
+    document.getElementById("sess-title").textContent = sessData.title;
+    document.getElementById("sess-mode-pill").textContent = sessData.mode.replace("_", " ");
+    document.getElementById("runner-view").classList.remove("hidden");
+
+    if (sessData.mode === "timed_mock") {
+      document.getElementById("run-hint-btn").classList.add("hidden");
+    }
+
+    if (sessData.time_limit_seconds) {
+      const timerBox = document.getElementById("sess-timer-box");
+      const timerEl = document.getElementById("sess-timer");
+      timerBox.classList.remove("hidden");
+
+      const updateClock = () => {
+        const remaining = Math.max(0, Number(sessData.time_limit_seconds) - elapsedSeconds);
+        timerEl.textContent = AptitudeUI.formatDuration(remaining);
+        if (remaining <= 120) timerEl.classList.add("text-rose-500");
+        if (remaining === 0) submitSession(true);
+      };
+      updateClock();
+      timerHandle = setInterval(() => {
+        elapsedSeconds++;
+        if (elapsedSeconds % 15 === 0) syncState();
+        updateClock();
+      }, 1000);
+    }
+
+    renderRunnerQuestion();
+  } catch (err) {
+    CC.toast(err.message || "Could not load aptitude session.", "error");
+  }
+});
+</script>
+{% endblock %}

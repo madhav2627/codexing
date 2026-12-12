@@ -1,0 +1,531 @@
+{% extends "app_shell.html" %}
+{% block title %}Mock Test Manager{% endblock %}
+{% block page_heading %}Aptitude &mdash; Mock Test Manager{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Mock Test Manager &amp; Document Import</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Build sectional or full placement mock tests manually, automatically, or from PDF / CSV / XLSX papers &amp; answer keys.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 text-xs">
+      <button id="mk-new-btn" type="button" class="cc-btn-primary">+ Create Mock Test</button>
+      <button id="mk-goto-imp" type="button" class="cc-btn-secondary">Import Mock Test</button>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="inline-flex rounded-lg border border-line bg-surface p-1 gap-1">
+    <button id="tab-mk-list" type="button" class="px-4 py-1.5 text-xs font-medium rounded-md bg-accent-subtle text-accent">1. Manage Mock Tests</button>
+    <button id="tab-mk-imp" type="button" class="px-4 py-1.5 text-xs font-medium rounded-md text-ink-muted hover:text-ink">2. Import Mock Test (Paper + Answer Key)</button>
+  </div>
+
+  <!-- TAB 1: EXISTING MOCKS TABLE -->
+  <div id="pane-mk-list" class="cc-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-line bg-elevated text-ink-muted">
+            <th class="py-3 px-4">Test Title</th>
+            <th class="py-3 px-3">Type</th>
+            <th class="py-3 px-3">Questions / Time</th>
+            <th class="py-3 px-3">Marking</th>
+            <th class="py-3 px-3">Status</th>
+            <th class="py-3 px-3 text-center">Attempts</th>
+            <th class="py-3 px-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="mk-tbody" class="divide-y divide-line">
+          <tr><td colspan="7" class="py-8 text-center text-ink-faint">Loading mock tests...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: DOCUMENT / SPREADSHEET MOCK IMPORT (PART B) -->
+  <div id="pane-mk-imp" class="hidden space-y-5">
+    <div class="cc-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-ink">Upload Question Paper &amp; Separate or Combined Answer Key</h3>
+          <p class="text-xs text-ink-muted">Supports PDF/CSV/XLSX papers, CSV/XLSX answer keys, and optional explanations spreadsheets.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <a href="/api/admin/aptitude/import/template?format=csv&sample=0" class="cc-btn-secondary px-2.5 py-1">CSV Empty</a>
+          <a href="/api/admin/aptitude/import/template?format=csv&sample=1" class="cc-btn-secondary px-2.5 py-1">CSV Sample</a>
+          <a href="/api/admin/aptitude/import/template?format=xlsx&sample=0" class="cc-btn-secondary px-2.5 py-1">XLSX Empty</a>
+          <a href="/api/admin/aptitude/import/template?format=xlsx&sample=1" class="cc-btn-secondary px-2.5 py-1">XLSX Sample</a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div class="rounded-lg border-2 border-dashed border-line bg-elevated p-4 space-y-1.5">
+          <label class="font-semibold text-ink block">1. Question Paper * (.pdf, .csv, .xlsx)</label>
+          <p class="text-ink-faint">Combined sheet OR paper file.</p>
+          <input id="mi-paper" type="file" accept=".pdf,.csv,.xlsx" class="w-full pt-1 text-ink-muted" />
+        </div>
+        <div class="rounded-lg border border-dashed border-line bg-elevated p-4 space-y-1.5">
+          <label class="font-semibold text-ink block">2. Answer Key (Optional .csv, .xlsx)</label>
+          <p class="text-ink-faint">Matches by Question ID or Number.</p>
+          <input id="mi-key" type="file" accept=".csv,.xlsx" class="w-full pt-1 text-ink-muted" />
+        </div>
+        <div class="rounded-lg border border-dashed border-line bg-elevated p-4 space-y-1.5">
+          <label class="font-semibold text-ink block">3. Explanations (Optional .csv, .xlsx)</label>
+          <p class="text-ink-faint">Matches by Question ID or Number.</p>
+          <input id="mi-expl" type="file" accept=".csv,.xlsx" class="w-full pt-1 text-ink-muted" />
+        </div>
+      </div>
+
+      <div id="mi-prog-wrap" class="hidden max-w-md space-y-1">
+        <div class="apt-progress-track"><div id="mi-prog-bar" class="apt-progress-fill" style="width:0%"></div></div>
+        <div id="mi-prog-txt" class="text-[11px] text-ink-muted">0%</div>
+      </div>
+
+      <div class="flex justify-end">
+        <button id="mi-parse-btn" type="button" class="cc-btn-primary text-xs">Extract &amp; Match Answer Keys</button>
+      </div>
+    </div>
+
+    <!-- Validation Summary + Mock Configuration + Resolution Table -->
+    <div id="mi-workspace" class="hidden space-y-5">
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+        <div class="cc-card p-3"><div class="text-ink-faint">Extracted</div><div id="mis-tot" class="text-lg font-semibold text-ink">0</div></div>
+        <div class="cc-card p-3"><div class="text-ink-faint">Matched Keys</div><div id="mis-match" class="text-lg font-semibold text-emerald-500">0</div></div>
+        <div class="cc-card p-3"><div class="text-ink-faint">Missing Keys</div><div id="mis-miss" class="text-lg font-semibold text-amber-500">0</div></div>
+        <div class="cc-card p-3"><div class="text-ink-faint">Duplicates</div><div id="mis-dup" class="text-lg font-semibold text-rose-400">0</div></div>
+        <div class="cc-card p-3"><div class="text-ink-faint">Invalid</div><div id="mis-inv" class="text-lg font-semibold text-rose-500">0</div></div>
+        <div class="cc-card p-3"><div class="text-ink-faint">Key Unmatched</div><div id="mis-unm" class="text-lg font-semibold text-rose-400">0</div></div>
+      </div>
+
+      <div id="mi-global-alerts" class="hidden rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-400 space-y-1"></div>
+
+      <!-- Mock Config Card -->
+      <div class="cc-card p-5 space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-ink">Configure Imported Mock Test</h3>
+          <div class="flex flex-wrap gap-2">
+            <button id="mi-dl-errors" type="button" class="cc-btn-secondary px-3 py-1">Download Error Report CSV</button>
+            <button id="mi-preview-student" type="button" class="cc-btn-secondary px-3 py-1">Preview Final Test</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2"><label class="text-ink-muted block mb-1">Test Title *</label><input id="mi-title" type="text" class="cc-input" placeholder="e.g. Campus Placement Mock #1" /></div>
+          <div>
+            <label class="text-ink-muted block mb-1">Test Type</label>
+            <select id="mi-type" class="cc-select w-full">
+              <option value="mixed">Mixed Aptitude Test</option>
+              <option value="full_mock">Full Placement Mock Test</option>
+              <option value="quant_sectional">Quantitative Sectional</option>
+              <option value="logical_sectional">Logical Reasoning Sectional</option>
+              <option value="verbal_sectional">Verbal Sectional</option>
+            </select>
+          </div>
+          <div><label class="text-ink-muted block mb-1">Duration (mins)</label><input id="mi-dur" type="number" min="1" value="30" class="cc-input" /></div>
+          <div><label class="text-ink-muted block mb-1">Marks / Question</label><input id="mi-marks" type="number" step="0.5" value="1" class="cc-input" /></div>
+          <div><label class="text-ink-muted block mb-1">Negative Marking</label><input id="mi-neg" type="number" step="0.25" min="0" value="0" class="cc-input" /></div>
+        </div>
+        <div><label class="text-ink-muted block mb-1">Description</label><textarea id="mi-desc" rows="2" class="cc-input"></textarea></div>
+        <div class="flex flex-wrap gap-5 pt-1 text-ink">
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input id="mi-shuffle" type="checkbox" class="rounded" /> Shuffle question order</label>
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input id="mi-show-exp" type="checkbox" checked class="rounded" /> Show explanations after submit</label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-line">
+          <button id="mi-save-draft" type="button" class="cc-btn-secondary">Save Mock as Draft</button>
+          <button id="mi-publish-mock" type="button" class="cc-btn-primary">Publish Mock Test</button>
+        </div>
+      </div>
+
+      <!-- Editable Resolution Rows -->
+      <div class="cc-card p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-ink">Matched Questions &amp; Validation Resolution</h3>
+        <div id="mi-items-list" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Manual / Auto Create or Edit Mock Modal -->
+<div id="mk-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4">
+  <div class="cc-card max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 cc-modal-in text-xs">
+    <h3 id="mk-modal-title" class="text-base font-semibold text-ink">Mock Test Configuration</h3>
+    <form id="mk-form" class="space-y-3">
+      <input id="mkf-id" type="hidden" />
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2"><label class="text-ink-muted block mb-1">Title *</label><input id="mkf-title" type="text" required class="cc-input" /></div>
+        <div>
+          <label class="text-ink-muted block mb-1">Test Type</label>
+          <select id="mkf-type" class="cc-select w-full">
+            <option value="mixed">Mixed Aptitude Test</option>
+            <option value="full_mock">Full Placement Mock Test</option>
+            <option value="quant_sectional">Quantitative Sectional</option>
+            <option value="logical_sectional">Logical Reasoning Sectional</option>
+            <option value="verbal_sectional">Verbal Sectional</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="text-ink-muted block mb-1">Description</label><textarea id="mkf-desc" rows="2" class="cc-input"></textarea></div>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div><label class="text-ink-muted block mb-1">Duration (m)</label><input id="mkf-dur" type="number" min="1" value="30" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Marks/Q</label><input id="mkf-marks" type="number" step="0.5" value="1" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Neg Marks</label><input id="mkf-neg" type="number" step="0.25" min="0" value="0" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Selection</label><select id="mkf-selmode" class="cc-select w-full"><option value="auto">Auto Select</option><option value="manual">Manual Select</option></select></div>
+        <div><label class="text-ink-muted block mb-1">Status</label><select id="mkf-status" class="cc-select w-full"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></div>
+      </div>
+
+      <div id="mkf-auto-box" class="rounded-md border border-line bg-elevated p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div><label class="text-ink-muted block mb-1">Total Auto Qs</label><input id="mkf-auto-total" type="number" min="1" max="100" value="20" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Quant Qs</label><input id="mkf-dist-q" type="number" min="0" value="7" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Logical Qs</label><input id="mkf-dist-l" type="number" min="0" value="7" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Verbal Qs</label><input id="mkf-dist-v" type="number" min="0" value="6" class="cc-input" /></div>
+      </div>
+
+      <div id="mkf-manual-box" class="hidden rounded-md border border-line bg-elevated p-3 space-y-2">
+        <label class="text-ink-muted block">Question IDs (comma-separated, e.g. 1, 2, 10, 15)</label>
+        <input id="mkf-manual-ids" type="text" class="cc-input font-mono" placeholder="1, 2, 3, 4" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label class="text-ink-muted block mb-1">Start Date/Time (Optional)</label><input id="mkf-start" type="datetime-local" class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">End Date/Time (Optional)</label><input id="mkf-end" type="datetime-local" class="cc-input" /></div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 pt-1 text-ink">
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input id="mkf-avail" type="checkbox" checked class="rounded" /> Available to students</label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input id="mkf-shuf" type="checkbox" class="rounded" /> Shuffle order</label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input id="mkf-exp" type="checkbox" checked class="rounded" /> Show explanations after submit</label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="mkf-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Mock Test</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const esc = CC.escapeHtml;
+  let mocksCache = [];
+  let parsedBundle = null;
+  let importedItems = [];
+
+  const tabList = document.getElementById("tab-mk-list");
+  const tabImp = document.getElementById("tab-mk-imp");
+  const paneList = document.getElementById("pane-mk-list");
+  const paneImp = document.getElementById("pane-mk-imp");
+  const mkModal = document.getElementById("mk-modal");
+
+  function switchTab(t) {
+    const isL = t === "list";
+    paneList.classList.toggle("hidden", !isL);
+    paneImp.classList.toggle("hidden", isL);
+    tabList.className = `px-4 py-1.5 text-xs font-medium rounded-md ${isL ? "bg-accent-subtle text-accent" : "text-ink-muted hover:text-ink"}`;
+    tabImp.className = `px-4 py-1.5 text-xs font-medium rounded-md ${!isL ? "bg-accent-subtle text-accent" : "text-ink-muted hover:text-ink"}`;
+  }
+  tabList.addEventListener("click", () => switchTab("list"));
+  tabImp.addEventListener("click", () => switchTab("import"));
+  document.getElementById("mk-goto-imp").addEventListener("click", () => switchTab("import"));
+
+  document.getElementById("mkf-selmode").addEventListener("change", (e) => {
+    const isMan = e.target.value === "manual";
+    document.getElementById("mkf-auto-box").classList.toggle("hidden", isMan);
+    document.getElementById("mkf-manual-box").classList.toggle("hidden", !isMan);
+  });
+  document.getElementById("mkf-cancel").addEventListener("click", () => { mkModal.classList.add("hidden"); mkModal.classList.remove("flex"); });
+
+  async function loadMocks() {
+    const res = await CC.api("/api/admin/aptitude/mocks");
+    mocksCache = res.mocks || [];
+    const tbody = document.getElementById("mk-tbody");
+    if (!mocksCache.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-ink-faint">No custom mock tests created yet. Create one or import a document mock test!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = mocksCache
+      .map(
+        (m) => `
+      <tr class="hover:bg-elevated">
+        <td class="py-3 px-4"><div class="font-semibold text-ink">${esc(m.title)}</div><div class="text-[11px] text-ink-faint">${esc(m.slug)}</div></td>
+        <td class="py-3 px-3 capitalize">${esc((m.test_type || "").replace("_", " "))}</td>
+        <td class="py-3 px-3 tabular-nums">${m.total_questions} Qs · ${m.duration_minutes}m</td>
+        <td class="py-3 px-3 tabular-nums">+${m.marks_per_question} / -${m.negative_marking}</td>
+        <td class="py-3 px-3">${AptAdmin.statusBadge(m.status)}</td>
+        <td class="py-3 px-3 text-center tabular-nums">${m.attempts_count || 0}</td>
+        <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+          <button type="button" data-mk-prev="${m.id}" class="cc-btn-ghost px-2 py-1">Preview</button>
+          <button type="button" data-mk-edit="${m.id}" class="cc-btn-ghost px-2 py-1">Edit</button>
+          <button type="button" data-mk-st="${m.id}" data-nst="${m.status === "published" ? "draft" : "published"}" class="cc-btn-ghost px-2 py-1">${m.status === "published" ? "Unpub" : "Pub"}</button>
+          <button type="button" data-mk-del="${m.id}" class="cc-btn-ghost px-2 py-1 text-rose-400">Delete</button>
+        </td>
+      </tr>`
+      )
+      .join("");
+
+    tbody.querySelectorAll("[data-mk-prev]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const d = await CC.api(`/api/admin/aptitude/mocks/${b.dataset.mkPrev}`);
+        AptAdmin.openQuestionsPreviewModal(`Mock Preview: ${d.mock.title}`, d.mock.questions_snapshot || []);
+      })
+    );
+    tbody.querySelectorAll("[data-mk-edit]").forEach((b) =>
+      b.addEventListener("click", () => openMockModal(mocksCache.find((x) => x.id === Number(b.dataset.mkEdit))))
+    );
+    tbody.querySelectorAll("[data-mk-st]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        try {
+          await CC.api(`/api/admin/aptitude/mocks/${b.dataset.mkSt}/status`, { method: "PATCH", body: { status: b.dataset.nst } });
+          CC.toast(`Mock test status -> ${b.dataset.nst}`, "success");
+          loadMocks();
+        } catch (err) { CC.toast(err.message, "error"); }
+      })
+    );
+    tbody.querySelectorAll("[data-mk-del]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const ok = await CC.confirm({
+          title: "Delete / Archive Mock Test",
+          message: "Remove this mock test? Any completed student session results remain safely preserved.",
+          confirmLabel: "Confirm",
+          danger: true,
+        });
+        if (!ok) return;
+        const res = await CC.api(`/api/admin/aptitude/mocks/${b.dataset.mkDel}`, { method: "DELETE" });
+        CC.toast(res.message, "success");
+        loadMocks();
+      })
+    );
+  }
+
+  function openMockModal(m) {
+    document.getElementById("mk-modal-title").textContent = m ? `Edit Mock Test: ${m.title}` : "Create Mock Test";
+    document.getElementById("mkf-id").value = m ? m.id : "";
+    document.getElementById("mkf-title").value = m ? m.title : "";
+    document.getElementById("mkf-type").value = m ? m.test_type : "mixed";
+    document.getElementById("mkf-desc").value = m ? (m.description || "") : "";
+    document.getElementById("mkf-dur").value = m ? m.duration_minutes : 30;
+    document.getElementById("mkf-marks").value = m ? m.marks_per_question : 1;
+    document.getElementById("mkf-neg").value = m ? m.negative_marking : 0;
+    document.getElementById("mkf-status").value = m ? m.status : "draft";
+    document.getElementById("mkf-avail").checked = m ? m.is_available : true;
+    document.getElementById("mkf-shuf").checked = m ? m.shuffle_questions : false;
+    document.getElementById("mkf-exp").checked = m ? m.show_explanations_after_submit : true;
+    document.getElementById("mkf-start").value = m?.starts_at ? m.starts_at.slice(0, 16) : "";
+    document.getElementById("mkf-end").value = m?.ends_at ? m.ends_at.slice(0, 16) : "";
+    if (m && (m.question_ids || []).length) {
+      document.getElementById("mkf-selmode").value = "manual";
+      document.getElementById("mkf-manual-ids").value = (m.question_ids || []).join(", ");
+    } else {
+      document.getElementById("mkf-selmode").value = "auto";
+    }
+    document.getElementById("mkf-selmode").dispatchEvent(new Event("change"));
+    mkModal.classList.remove("hidden");
+    mkModal.classList.add("flex");
+  }
+
+  document.getElementById("mk-new-btn").addEventListener("click", () => openMockModal(null));
+  document.getElementById("mk-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const mid = document.getElementById("mkf-id").value;
+    const selmode = document.getElementById("mkf-selmode").value;
+    const body = {
+      title: document.getElementById("mkf-title").value,
+      test_type: document.getElementById("mkf-type").value,
+      description: document.getElementById("mkf-desc").value,
+      duration_minutes: Number(document.getElementById("mkf-dur").value),
+      marks_per_question: Number(document.getElementById("mkf-marks").value),
+      negative_marking: Number(document.getElementById("mkf-neg").value),
+      status: document.getElementById("mkf-status").value,
+      is_available: document.getElementById("mkf-avail").checked,
+      shuffle_questions: document.getElementById("mkf-shuf").checked,
+      show_explanations_after_submit: document.getElementById("mkf-exp").checked,
+      starts_at: document.getElementById("mkf-start").value || null,
+      ends_at: document.getElementById("mkf-end").value || null,
+      selection_mode: selmode,
+    };
+    if (selmode === "manual") {
+      body.question_ids = document.getElementById("mkf-manual-ids").value.split(/[\s,]+/).filter((x) => /^\d+$/.test(x)).map(Number);
+    } else {
+      body.total_questions = Number(document.getElementById("mkf-auto-total").value || 20);
+      body.category_distribution = {
+        "quantitative-aptitude": Number(document.getElementById("mkf-dist-q").value || 0),
+        "logical-reasoning": Number(document.getElementById("mkf-dist-l").value || 0),
+        "verbal-ability": Number(document.getElementById("mkf-dist-v").value || 0),
+      };
+    }
+    try {
+      await CC.api(mid ? `/api/admin/aptitude/mocks/${mid}` : "/api/admin/aptitude/mocks", { method: mid ? "PUT" : "POST", body });
+      mkModal.classList.add("hidden");
+      mkModal.classList.remove("flex");
+      CC.toast("Mock test saved.", "success");
+      loadMocks();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  // TAB 2: DOCUMENT MOCK IMPORT (PART B)
+  document.getElementById("mi-parse-btn").addEventListener("click", async () => {
+    const paper = document.getElementById("mi-paper").files?.[0];
+    if (!paper) return CC.toast("Upload a Question Paper (.pdf, .csv, or .xlsx).", "error");
+    const fd = new FormData();
+    fd.append("question_paper", paper);
+    const keyF = document.getElementById("mi-key").files?.[0];
+    const expF = document.getElementById("mi-expl").files?.[0];
+    if (keyF) fd.append("answer_key", keyF);
+    if (expF) fd.append("explanations_file", expF);
+
+    const pw = document.getElementById("mi-prog-wrap");
+    pw.classList.remove("hidden");
+    try {
+      const res = await AptAdmin.uploadWithProgress("/api/admin/aptitude/mocks/import/parse", fd, (pct) => {
+        document.getElementById("mi-prog-bar").style.width = `${pct}%`;
+        document.getElementById("mi-prog-txt").textContent = pct < 100 ? `${pct}%` : "Matching answers & validating...";
+      });
+      parsedBundle = res.report;
+      importedItems = parsedBundle.items || [];
+      document.getElementById("mi-workspace").classList.remove("hidden");
+      if (!document.getElementById("mi-title").value) {
+        document.getElementById("mi-title").value = paper.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+      }
+      renderParsedMockWorkspace();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  function recomputeSummaryUI() {
+    const sm = parsedBundle?.summary || {};
+    const validCnt = importedItems.filter((it) => it.valid).length;
+    const invCnt = importedItems.length - validCnt;
+    document.getElementById("mis-tot").textContent = importedItems.length;
+    document.getElementById("mis-match").textContent = validCnt;
+    document.getElementById("mis-miss").textContent = sm.missing_answers || 0;
+    document.getElementById("mis-dup").textContent = sm.duplicate_questions || 0;
+    document.getElementById("mis-inv").textContent = invCnt;
+    document.getElementById("mis-unm").textContent = sm.unmatched_answer_keys || 0;
+
+    const alerts = document.getElementById("mi-global-alerts");
+    const gErrs = parsedBundle?.global_errors || [];
+    if (gErrs.length) {
+      alerts.classList.remove("hidden");
+      alerts.innerHTML = gErrs.map((e) => `<div>&bull; ${esc(e)}</div>`).join("");
+    } else alerts.classList.add("hidden");
+    document.getElementById("mi-publish-mock").disabled = invCnt > 0 || importedItems.length === 0;
+  }
+
+  function renderParsedMockWorkspace() {
+    recomputeSummaryUI();
+    document.getElementById("mi-items-list").innerHTML = importedItems
+      .map(
+        (it, idx) => `
+      <div class="rounded-lg border p-3.5 text-xs space-y-2 ${it.valid ? "border-line bg-elevated" : "border-rose-500/40 bg-rose-500/5"}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-semibold text-accent">Q${esc(it.question_number || idx + 1)} ${it.question_id ? `(${esc(it.question_id)})` : ""}</span>
+            ${it.valid ? '<span class="cc-badge-easy">Matched</span>' : '<span class="cc-badge-hard">Needs Resolution</span>'}
+            <span class="cc-badge-neutral">Source: ${esc(it.match_source)}</span>
+          </div>
+          <button type="button" data-mi-del="${idx}" class="cc-btn-ghost px-2 py-0.5 text-rose-400">Remove</button>
+        </div>
+        ${(it.errors || []).length ? `<div class="text-rose-400">${it.errors.map(esc).join(" · ")}</div>` : ""}
+        <div>
+          <label class="text-ink-muted">Question Prompt</label>
+          <textarea data-i="${idx}" data-f="prompt" rows="2" class="mi-edit cc-input mt-0.5">${esc(it.prompt)}</textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="text-ink-muted">Correct Answer (A-D or Num)</label>
+            <input data-i="${idx}" data-f="answer" type="text" class="mi-edit cc-input mt-0.5" value="${esc(it.question_type === "numerical" ? (it.numerical_answer ?? "") : (it.raw_correct_answer || (it.correct_option_index !== null && it.correct_option_index !== undefined ? String.fromCharCode(65 + it.correct_option_index) : "")))}" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="text-ink-muted">Explanation</label>
+            <input data-i="${idx}" data-f="explanation" type="text" class="mi-edit cc-input mt-0.5" value="${esc(it.explanation || "")}" />
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    document.querySelectorAll(".mi-edit").forEach((el) => {
+      el.addEventListener("change", () => {
+        const i = Number(el.dataset.i);
+        const f = el.dataset.f;
+        if (f === "answer") {
+          const val = el.value.trim();
+          const item = importedItems[i];
+          item.raw_correct_answer = val;
+          if (item.question_type === "numerical") {
+            const num = Number(val);
+            item.numerical_answer = isNaN(num) ? null : num;
+            item.valid = !isNaN(num) && Boolean(item.prompt);
+          } else {
+            const map = { A: 0, B: 1, C: 2, D: 3 };
+            const idxVal = map[val.toUpperCase()] ?? (val !== "" && !isNaN(val) ? Number(val) : null);
+            item.correct_option_index = idxVal;
+            item.valid = idxVal !== null && idxVal >= 0 && idxVal < (item.options || []).length && Boolean(item.prompt);
+          }
+          if (item.valid) item.errors = [];
+          recomputeSummaryUI();
+        } else {
+          importedItems[i][f] = el.value;
+        }
+      });
+    });
+    document.querySelectorAll("[data-mi-del]").forEach((b) =>
+      b.addEventListener("click", () => {
+        importedItems.splice(Number(b.dataset.miDel), 1);
+        renderParsedMockWorkspace();
+      })
+    );
+  }
+
+  document.getElementById("mi-preview-student").addEventListener("click", () =>
+    AptAdmin.openQuestionsPreviewModal(`Mock Preview: ${document.getElementById("mi-title").value || "Imported Test"}`, importedItems)
+  );
+
+  document.getElementById("mi-dl-errors").addEventListener("click", async () => {
+    const resp = await fetch("/api/admin/aptitude/mocks/import/error-report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').getAttribute("content") },
+      body: JSON.stringify({ items: importedItems, global_errors: parsedBundle?.global_errors || [] }),
+    });
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "mock_import_error_report.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  async function commitMockImport(status) {
+    try {
+      const res = await CC.api("/api/admin/aptitude/mocks/import/commit", {
+        method: "POST",
+        body: {
+          title: document.getElementById("mi-title").value,
+          description: document.getElementById("mi-desc").value,
+          test_type: document.getElementById("mi-type").value,
+          duration_minutes: Number(document.getElementById("mi-dur").value || 30),
+          marks_per_question: Number(document.getElementById("mi-marks").value || 1),
+          negative_marking: Number(document.getElementById("mi-neg").value || 0),
+          shuffle_questions: document.getElementById("mi-shuffle").checked,
+          show_explanations_after_submit: document.getElementById("mi-show-exp").checked,
+          status,
+          source_document_id: parsedBundle?.document_id,
+          items: importedItems,
+        },
+      });
+      CC.toast(`Mock test "${res.mock_test.title}" saved (${res.mock_test.status})!`, "success");
+      switchTab("list");
+      loadMocks();
+    } catch (err) { CC.toast(err.message, "error"); }
+  }
+  document.getElementById("mi-save-draft").addEventListener("click", () => commitMockImport("draft"));
+  document.getElementById("mi-publish-mock").addEventListener("click", () => commitMockImport("published"));
+
+  loadMocks();
+});
+</script>
+{% endblock %}

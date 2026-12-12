@@ -10,7 +10,7 @@ services:
     runtime: python
     plan: free
     buildCommand: sh scripts/build.sh
-    startCommand: sh -c "flask db upgrade && flask seed --no-demo-users && flask create-host && exec gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 run:app"
+    startCommand: sh -c "flask db upgrade && flask seed --no-demo-users && flask create-host && exec gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 180 run:app"
     healthCheckPath: /healthz
     envVars:
       - key: FLASK_APP
@@ -47,3 +47,7 @@ services:
         sync: false
       - key: MAIL_FROM
         value: onboarding@resend.dev
+      - key: AI_ENCRYPTION_KEY
+        generateValue: true
+      - key: AI_HTTP_TIMEOUT_SECONDS
+        value: "120"

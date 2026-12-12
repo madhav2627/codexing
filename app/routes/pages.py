@@ -135,6 +135,30 @@ def problem_detail_page(slug: str):
     return render_template("student/problem_detail.html", active_nav="problems", problem_slug=slug)
 
 
+@pages.get("/aptitude")
+@login_required()
+def aptitude_page():
+    return render_template("student/aptitude.html", active_nav="aptitude")
+
+
+@pages.get("/aptitude/category/<slug>")
+@login_required()
+def aptitude_category_page(slug: str):
+    return render_template("student/aptitude_category.html", active_nav="aptitude", category_slug=slug)
+
+
+@pages.get("/aptitude/topic/<slug>")
+@login_required()
+def aptitude_topic_page(slug: str):
+    return render_template("student/aptitude_topic.html", active_nav="aptitude", topic_slug=slug)
+
+
+@pages.get("/aptitude/test/<int:session_id>")
+@login_required()
+def aptitude_session_page(session_id: int):
+    return render_template("student/aptitude_session.html", active_nav="aptitude", session_id=session_id)
+
+
 @pages.get("/ide")
 @login_required()
 def ide_page():
@@ -262,3 +286,54 @@ def admin_analytics_page():
 @require_roles("HOST", "ADMIN")
 def admin_settings_page():
     return render_template("admin/settings.html", active_nav="admin_settings")
+
+
+# ---------------------------------------------------------------------------
+# Admin Aptitude Management Subsections
+# ---------------------------------------------------------------------------
+@pages.get("/admin/aptitude")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_overview_page():
+    return render_template("admin/aptitude_overview.html", active_nav="admin_aptitude_overview")
+
+
+@pages.get("/admin/aptitude/syllabus")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_syllabus_page():
+    return render_template("admin/aptitude_syllabus.html", active_nav="admin_aptitude_syllabus")
+
+
+@pages.get("/admin/aptitude/questions")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_questions_page():
+    return render_template("admin/aptitude_questions.html", active_nav="admin_aptitude_questions")
+
+
+@pages.get("/admin/aptitude/import")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_import_page():
+    return render_template("admin/aptitude_import.html", active_nav="admin_aptitude_import")
+
+
+@pages.get("/admin/aptitude/mocks")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_mocks_page():
+    return render_template("admin/aptitude_mocks.html", active_nav="admin_aptitude_mocks")
+
+
+@pages.get("/admin/aptitude/daily")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_daily_page():
+    return render_template("admin/aptitude_daily.html", active_nav="admin_aptitude_daily")
+
+
+@pages.get("/admin/aptitude/ai-settings")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_ai_page():
+    return render_template("admin/aptitude_ai.html", active_nav="admin_aptitude_ai")
+
+
+@pages.get("/admin/aptitude/analytics")
+@require_roles("HOST", "ADMIN")
+def admin_aptitude_analytics_page():
+    return render_template("admin/aptitude_analytics.html", active_nav="admin_aptitude_analytics")

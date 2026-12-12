@@ -68,6 +68,12 @@ class BaseConfig:
     MAIL_FROM = os.getenv("MAIL_FROM", "noreply@codexing.local")
     APP_BASE_URL = (os.getenv("APP_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
 
+    # Aptitude AI Tutor (optional env fallback + AES-256-GCM encryption master key)
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    APTITUDE_AI_MODEL = os.getenv("APTITUDE_AI_MODEL", "gemini-2.0-flash")
+    AI_ENCRYPTION_KEY = os.getenv("AI_ENCRYPTION_KEY", "")
+    AI_HTTP_TIMEOUT_SECONDS = max(15, min(int(os.getenv("AI_HTTP_TIMEOUT_SECONDS", "120")), 300))
+
     # Limiter
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
@@ -88,6 +94,7 @@ class TestingConfig(BaseConfig):
     HOST_NAME = "Madhav"
     HOST_EMAIL = "host@codexing.local"
     HOST_PASSWORD = "ChangeMeHost123!"
+    AI_ENCRYPTION_KEY = "test-ai-encryption-master-key-codexing-32b"
 
 
 class ProductionConfig(BaseConfig):

@@ -1,0 +1,150 @@
+{% extends "app_shell.html" %}
+{% block title %}Aptitude Performance Analytics{% endblock %}
+{% block page_heading %}Aptitude &mdash; Performance Analytics{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Performance Analytics &amp; Content Quality Audit</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Analyze genuine student engagement, hardest topics, and questions with unusually high error rates.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <select id="ana-cat" class="cc-select"><option value="">All Categories</option></select>
+      <input id="ana-start" type="date" class="cc-input w-auto" title="Start date" />
+      <input id="ana-end" type="date" class="cc-input w-auto" title="End date" />
+      <button id="ana-apply" type="button" class="cc-btn-primary text-xs">Apply</button>
+    </div>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
+    <div class="cc-card p-4"><div class="text-ink-muted">Students Participated</div><div id="an-students" class="mt-1 text-2xl font-semibold text-ink tabular-nums">0</div></div>
+    <div class="cc-card p-4"><div class="text-ink-muted">Questions Attempted</div><div id="an-attempts" class="mt-1 text-2xl font-semibold text-ink tabular-nums">0</div></div>
+    <div class="cc-card p-4"><div class="text-ink-muted">Average Accuracy</div><div id="an-acc" class="mt-1 text-2xl font-semibold text-emerald-500 tabular-nums">0%</div></div>
+    <div class="cc-card p-4"><div class="text-ink-muted">Mock Test Attempts</div><div id="an-mocks" class="mt-1 text-2xl font-semibold text-ink tabular-nums">0</div></div>
+    <div class="cc-card p-4"><div class="text-ink-muted">Daily Participation</div><div id="an-daily" class="mt-1 text-2xl font-semibold text-accent tabular-nums">0</div></div>
+  </div>
+
+  <!-- Section & Difficulty Performance -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cc-card p-5 space-y-3">
+      <h3 class="text-sm font-semibold text-ink">Section-Wise Accuracy</h3>
+      <div id="an-sections" class="space-y-3 text-xs"></div>
+    </div>
+    <div class="cc-card p-5 space-y-3">
+      <h3 class="text-sm font-semibold text-ink">Difficulty-Wise Performance</h3>
+      <div id="an-diffs" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Topic Performance Tables -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
+    <div class="cc-card p-5 space-y-2.5">
+      <h3 class="text-sm font-semibold text-ink">Most Attempted Topics</h3>
+      <div id="an-most" class="divide-y divide-line"></div>
+    </div>
+    <div class="cc-card p-5 space-y-2.5">
+      <h3 class="text-sm font-semibold text-ink">Most Difficult Topics</h3>
+      <div id="an-hardest" class="divide-y divide-line"></div>
+    </div>
+    <div class="cc-card p-5 space-y-2.5">
+      <h3 class="text-sm font-semibold text-ink">Least Attempted Topics</h3>
+      <div id="an-least" class="divide-y divide-line"></div>
+    </div>
+  </div>
+
+  <!-- Flagged High-Error-Rate Questions -->
+  <div class="cc-card p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-sm font-semibold text-ink">High Incorrect-Rate Questions (&ge; 50% wrong)</h3>
+        <p class="text-xs text-ink-muted">Review flagged items for potential unclear wording, trick steps, or answer key verification.</p>
+      </div>
+      <a href="/admin/aptitude/questions" class="text-xs text-accent hover:underline">Open Question Bank &rarr;</a>
+    </div>
+    <div id="an-flagged" class="divide-y divide-line text-xs"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const esc = CC.escapeHtml;
+  const catSel = document.getElementById("ana-cat");
+
+  try {
+    const syl = await CC.api("/api/admin/aptitude/syllabus");
+    catSel.innerHTML = '<option value="">All Categories</option>' + (syl.categories || []).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  } catch (_) {}
+
+  async function loadAnalytics() {
+    const qs = new URLSearchParams({
+      category_id: catSel.value,
+      start_date: document.getElementById("ana-start").value,
+      end_date: document.getElementById("ana-end").value,
+    });
+    const res = await CC.api(`/api/admin/aptitude/analytics?${qs}`);
+    const s = res.summary || {};
+
+    document.getElementById("an-students").textContent = s.total_students_participated || 0;
+    document.getElementById("an-attempts").textContent = s.questions_attempted || 0;
+    document.getElementById("an-acc").textContent = `${s.average_accuracy_pct || 0}%`;
+    document.getElementById("an-mocks").textContent = `${s.mock_test_attempts || 0} (${s.mock_average_accuracy_pct || 0}%)`;
+    document.getElementById("an-daily").textContent = `${s.daily_challenge_participations || 0} (${s.daily_challenge_completions || 0} won)`;
+
+    document.getElementById("an-sections").innerHTML = (res.section_performance || []).length
+      ? res.section_performance.map((r) => `
+        <div>
+          <div class="flex justify-between mb-1"><span class="text-ink font-medium">${esc(r.name)}</span><span class="text-ink-muted tabular-nums">${r.correct}/${r.attempts} (${r.accuracy_pct}%)</span></div>
+          <div class="apt-progress-track"><div class="apt-progress-fill" style="width:${r.accuracy_pct}%"></div></div>
+        </div>`).join("")
+      : '<p class="text-ink-faint">No attempt data in this filter range yet.</p>';
+
+    const dp = res.difficulty_performance || {};
+    document.getElementById("an-diffs").innerHTML = ["easy", "medium", "hard"]
+      .map((d) => {
+        const b = dp[d] || { attempts: 0, correct: 0, accuracy_pct: 0 };
+        return `
+        <div>
+          <div class="flex justify-between mb-1"><span class="capitalize text-ink font-medium">${d}</span><span class="text-ink-muted tabular-nums">${b.correct}/${b.attempts} (${b.accuracy_pct}%)</span></div>
+          <div class="apt-progress-track"><div class="apt-progress-fill" style="width:${b.accuracy_pct}%"></div></div>
+        </div>`;
+      })
+      .join("");
+
+    const renderTopicList = (elId, rows, emptyMsg) => {
+      document.getElementById(elId).innerHTML = (rows || []).length
+        ? rows.map((r) => `
+          <div class="py-2 flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-ink font-medium truncate">${esc(r.title)}</div><div class="text-[11px] text-ink-faint">${esc(r.category_name)}</div></div>
+            <span class="tabular-nums text-ink-muted shrink-0">${r.attempts} att · ${r.accuracy_pct}%</span>
+          </div>`).join("")
+        : `<p class="py-4 text-ink-faint">${emptyMsg}</p>`;
+    };
+
+    renderTopicList("an-most", res.most_attempted_topics, "No attempts recorded yet.");
+    renderTopicList("an-hardest", res.most_difficult_topics, "No difficult topics flagged yet.");
+    renderTopicList("an-least", res.least_attempted_topics, "All topics balanced.");
+
+    const flagged = res.high_incorrect_questions || [];
+    document.getElementById("an-flagged").innerHTML = flagged.length
+      ? flagged.map((q) => `
+        <div class="py-2.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-ink font-medium truncate">#${q.question_id}: ${esc(q.prompt)}</div>
+            <div class="text-[11px] text-ink-faint">${esc(q.topic_title)} · ${esc(q.difficulty)}</div>
+          </div>
+          <span class="cc-badge-hard shrink-0 tabular-nums">${q.incorrect_rate_pct}% wrong (${q.incorrect}/${q.attempts})</span>
+        </div>`).join("")
+      : '<p class="py-4 text-ink-faint">No high-error-rate questions detected in this range.</p>';
+  }
+
+  document.getElementById("ana-apply").addEventListener("click", () => loadAnalytics().catch((e) => CC.toast(e.message, "error")));
+  loadAnalytics().catch((e) => CC.toast(e.message, "error"));
+});
+</script>
+{% endblock %}

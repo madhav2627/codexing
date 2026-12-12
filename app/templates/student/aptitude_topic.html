@@ -1,0 +1,583 @@
+{% extends "app_shell.html" %}
+{% block title %}Aptitude Topic{% endblock %}
+{% block page_heading %}Concept &amp; Practice{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header & Breadcrumb -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 cc-animate-in">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted mb-1">
+        <a href="/aptitude" class="hover:text-ink">Aptitude Arena</a>
+        <span>/</span>
+        <a id="top-cat-link" href="/aptitude" class="hover:text-ink">Category</a>
+        <span>/</span>
+        <span id="top-module-label" class="text-ink-faint">Module</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h2 id="top-title" class="text-xl sm:text-2xl font-semibold tracking-tight text-ink">Loading topic...</h2>
+        <span id="top-priority-badge"></span>
+        <span id="top-status-badge"></span>
+      </div>
+      <p id="top-summary" class="mt-1 text-sm text-ink-muted"></p>
+      <div id="top-prereqs" class="mt-2 flex flex-wrap items-center gap-1.5 text-xs"></div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <a id="nav-prev" href="#" class="hidden cc-btn-secondary text-xs px-3 py-1.5">&larr; Prev</a>
+      <a id="nav-next" href="#" class="hidden cc-btn-secondary text-xs px-3 py-1.5">Next &rarr;</a>
+      <button id="top-timed-btn" type="button" class="cc-btn-primary text-xs sm:text-sm">Timed Topic Test</button>
+    </div>
+  </div>
+
+  <!-- Mode Switcher Tabs + Live Topic Stats -->
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+    <div class="inline-flex rounded-lg border border-line bg-surface p-1 gap-1">
+      <button id="tab-concept-btn" type="button" class="px-4 py-1.5 text-xs sm:text-sm font-medium rounded-md bg-accent-subtle text-accent transition-all">
+        1. Concept Learning
+      </button>
+      <button id="tab-practice-btn" type="button" class="px-4 py-1.5 text-xs sm:text-sm font-medium rounded-md text-ink-muted hover:text-ink transition-all">
+        2. Practice Questions <span id="tab-q-count" class="ml-1 text-[11px] opacity-80"></span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-4 text-xs text-ink-muted tabular-nums">
+      <span>Accuracy: <strong id="top-acc-val" class="text-ink">0%</strong></span>
+      <span>Solved: <strong id="top-solved-val" class="text-ink">0</strong></span>
+      <button id="top-ai-toggle" type="button" class="cc-btn-secondary text-xs px-3 py-1.5">AI Study Tutor</button>
+    </div>
+  </div>
+
+  <!-- Main Content + Optional AI Side Panel -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <div id="topic-main-col" class="xl:col-span-8 space-y-5">
+      <!-- TAB 1: CONCEPT -->
+      <div id="pane-concept" class="space-y-4 cc-animate-in">
+        <div class="cc-card p-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-accent">Core Concept &amp; Definition</h3>
+            <button id="mark-read-btn" type="button" class="cc-btn-secondary text-xs px-3 py-1">Mark Concept Read</button>
+          </div>
+          <p id="c-definition" class="text-sm text-ink leading-relaxed"></p>
+          <div id="c-subtopics-wrap" class="hidden pt-2 flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <div id="c-objectives-card" class="hidden cc-card p-5 space-y-2">
+          <h3 class="text-sm font-semibold text-ink">Learning Objectives</h3>
+          <ul id="c-objectives" class="space-y-1 text-sm text-ink-muted list-disc pl-4"></ul>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="cc-card p-5 space-y-2.5">
+            <h3 class="text-sm font-semibold text-ink">Key Formulas &amp; Rules</h3>
+            <ul id="c-formulas" class="space-y-1.5 text-sm text-ink-muted list-disc pl-4"></ul>
+          </div>
+          <div class="cc-card p-5 space-y-2.5">
+            <h3 class="text-sm font-semibold text-ink">Fast Shortcuts &amp; Tricks</h3>
+            <ul id="c-shortcuts" class="space-y-1.5 text-sm text-ink-muted list-disc pl-4"></ul>
+          </div>
+        </div>
+
+        <div class="cc-card p-5 space-y-2">
+          <h3 class="text-sm font-semibold text-ink">Step-by-Step Solving Method</h3>
+          <p id="c-method" class="text-sm text-ink-muted leading-relaxed whitespace-pre-line"></p>
+        </div>
+
+        <div class="cc-card p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-ink">Worked Solved Examples</h3>
+          <div id="c-examples" class="space-y-3"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="cc-card border-rose-500/20 p-5 space-y-2.5">
+            <h3 class="text-sm font-semibold text-rose-500">Common Mistakes to Avoid</h3>
+            <div id="c-mistakes" class="space-y-2 text-xs text-ink-muted"></div>
+          </div>
+          <div class="cc-card border-emerald-500/20 p-5 space-y-2.5">
+            <h3 class="text-sm font-semibold text-emerald-500">Exam Tips</h3>
+            <ul id="c-tips" class="space-y-1.5 text-xs text-ink-muted list-disc pl-4"></ul>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button id="go-practice-cta" type="button" class="cc-btn-primary">
+            Proceed to Practice Questions &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: INTERACTIVE PRACTICE -->
+      <div id="pane-practice" class="hidden space-y-4 cc-animate-in">
+        <!-- Difficulty filter + question stepper -->
+        <div class="cc-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-pdiff="all" class="pdiff-btn cc-badge-accent cursor-pointer px-3 py-1">All</button>
+            <button type="button" data-pdiff="easy" class="pdiff-btn cc-badge-neutral cursor-pointer px-3 py-1">Easy</button>
+            <button type="button" data-pdiff="medium" class="pdiff-btn cc-badge-neutral cursor-pointer px-3 py-1">Medium</button>
+            <button type="button" data-pdiff="hard" class="pdiff-btn cc-badge-neutral cursor-pointer px-3 py-1">Hard</button>
+          </div>
+          <div id="q-stepper" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <!-- Active Question Card -->
+        <div id="q-card" class="cc-card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="q-index-label" class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Question 1</span>
+              <span id="q-diff-badge"></span>
+              <span id="q-xp-badge" class="cc-badge-neutral">+4 pts</span>
+            </div>
+            <span id="q-timer-display" class="text-xs font-mono text-ink-faint tabular-nums">00:00</span>
+          </div>
+
+          <p id="q-prompt" class="text-sm sm:text-base text-ink font-medium leading-relaxed whitespace-pre-line"></p>
+          <div id="q-visual"></div>
+          <div id="q-inputs" class="space-y-2.5 pt-1"></div>
+
+          <!-- Pre-submit deterministic hint box -->
+          <div id="q-hint-box" class="hidden rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-ink">
+            <strong class="text-amber-500">Hint:</strong> <span id="q-hint-text"></span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line">
+            <div class="flex items-center gap-2">
+              <button id="q-hint-btn" type="button" class="cc-btn-secondary text-xs px-3 py-1.5">Show Hint</button>
+              <button id="q-ai-q-btn" type="button" class="cc-btn-ghost text-xs px-2.5 py-1.5">Ask AI Tutor</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="q-submit-btn" type="button" class="cc-btn-primary text-xs sm:text-sm px-4 py-2">Check Answer</button>
+              <button id="q-next-btn" type="button" class="hidden cc-btn-secondary text-xs sm:text-sm px-4 py-2">Next Question &rarr;</button>
+            </div>
+          </div>
+
+          <div id="q-feedback"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right 4 cols: Context-Aware AI Tutor Panel -->
+    <aside id="ai-panel" class="xl:col-span-4 cc-card p-5 space-y-4 sticky top-20">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold text-ink">Aptitude AI Assistant</h3>
+          <p class="text-[11px] text-ink-muted">Context-aware topic &amp; problem tutor</p>
+        </div>
+        <span id="ai-status-pill" class="cc-badge-neutral text-[11px]">Checking...</span>
+      </div>
+
+      <div id="ai-quick-actions" class="flex flex-wrap gap-1.5">
+        <button type="button" data-aimode="concept" class="ai-mode-btn cc-badge-neutral hover:border-accent cursor-pointer px-2.5 py-1">Explain Simpler</button>
+        <button type="button" data-aimode="hint" class="ai-mode-btn cc-badge-neutral hover:border-accent cursor-pointer px-2.5 py-1">Question Hint</button>
+        <button type="button" data-aimode="explain" class="ai-mode-btn cc-badge-neutral hover:border-accent cursor-pointer px-2.5 py-1">Step Solution</button>
+        <button type="button" data-aimode="shortcut" class="ai-mode-btn cc-badge-neutral hover:border-accent cursor-pointer px-2.5 py-1">Exam Shortcut</button>
+        <button type="button" data-aimode="wrong_option" class="ai-mode-btn cc-badge-neutral hover:border-accent cursor-pointer px-2.5 py-1">Why Wrong?</button>
+        <button type="button" data-aimode="similar" class="ai-mode-btn cc-badge-neutral hover:border-accent cursor-pointer px-2.5 py-1">Similar Q</button>
+      </div>
+
+      <div id="ai-response-area" class="rounded-lg border border-line bg-canvas p-3.5 min-h-[150px] max-h-80 overflow-y-auto text-xs text-ink-muted whitespace-pre-line leading-relaxed">
+        Select a quick tutor action above or ask a question about this topic.
+      </div>
+
+      <form id="ai-form" class="flex items-center gap-2">
+        <input id="ai-input" type="text" class="cc-input text-xs py-2" placeholder="Ask about a step, formula, or option..." />
+        <button id="ai-send-btn" type="submit" class="cc-btn-primary text-xs px-3 py-2 shrink-0">Ask</button>
+      </form>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const topicSlug = {{ topic_slug|tojson }};
+  const esc = CC.escapeHtml;
+
+  let topicData = null;
+  let allQuestions = [];
+  let activeQuestions = [];
+  let currentIdx = 0;
+  let selectedOptIdx = null;
+  let hintUsed = false;
+  let qStartMs = Date.now();
+  let timerHandle = null;
+
+  const paneConcept = document.getElementById("pane-concept");
+  const panePractice = document.getElementById("pane-practice");
+  const tabConceptBtn = document.getElementById("tab-concept-btn");
+  const tabPracticeBtn = document.getElementById("tab-practice-btn");
+
+  function switchTab(tab) {
+    const isConcept = tab === "concept";
+    paneConcept.classList.toggle("hidden", !isConcept);
+    panePractice.classList.toggle("hidden", isConcept);
+    tabConceptBtn.className = `px-4 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all ${isConcept ? "bg-accent-subtle text-accent" : "text-ink-muted hover:text-ink"}`;
+    tabPracticeBtn.className = `px-4 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-all ${!isConcept ? "bg-accent-subtle text-accent" : "text-ink-muted hover:text-ink"}`;
+    if (!isConcept) {
+      qStartMs = Date.now();
+    }
+  }
+
+  tabConceptBtn.addEventListener("click", () => switchTab("concept"));
+  tabPracticeBtn.addEventListener("click", () => switchTab("practice"));
+  document.getElementById("go-practice-cta").addEventListener("click", async () => {
+    try {
+      await CC.api(`/api/aptitude/topics/${encodeURIComponent(topicSlug)}/concept-read`, { method: "POST" });
+    } catch (_) {}
+    switchTab("practice");
+  });
+
+  document.getElementById("mark-read-btn").addEventListener("click", async () => {
+    try {
+      const res = await CC.api(`/api/aptitude/topics/${encodeURIComponent(topicSlug)}/concept-read`, { method: "POST" });
+      updateProgressBadges(res.progress);
+      CC.toast("Marked concept section as read!", "success");
+    } catch (err) {
+      CC.toast(err.message || "Failed to update concept status.", "error");
+    }
+  });
+
+  function updateProgressBadges(prog) {
+    if (!prog) return;
+    document.getElementById("top-status-badge").innerHTML = AptitudeUI.statusPill(prog.status);
+    document.getElementById("top-acc-val").textContent = `${prog.accuracy_pct || 0}%`;
+    document.getElementById("top-solved-val").textContent = `${prog.unique_correct || 0}/${allQuestions.length}`;
+    const readBtn = document.getElementById("mark-read-btn");
+    if (prog.concept_read) {
+      readBtn.textContent = "Concept Read ✓";
+      readBtn.disabled = true;
+    }
+  }
+
+  function startQuestionTimer() {
+    clearInterval(timerHandle);
+    qStartMs = Date.now();
+    const el = document.getElementById("q-timer-display");
+    timerHandle = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - qStartMs) / 1000);
+      el.textContent = AptitudeUI.formatDuration(elapsed);
+    }, 500);
+  }
+
+  function renderStepper() {
+    document.getElementById("q-stepper").innerHTML = activeQuestions
+      .map((q, idx) => {
+        const active = idx === currentIdx;
+        const att = q.user_attempt;
+        let cls = "border-line bg-elevated text-ink-muted";
+        if (att?.is_correct) cls = "border-emerald-500/50 bg-emerald-500/15 text-emerald-500";
+        else if (att && !att.is_correct) cls = "border-rose-500/50 bg-rose-500/15 text-rose-500";
+        if (active) cls += " ring-2 ring-accent/50 text-ink font-semibold";
+        return `<button type="button" data-qidx="${idx}" class="w-7 h-7 rounded-md border text-xs tabular-nums transition-all cursor-pointer ${cls}">${idx + 1}</button>`;
+      })
+      .join("");
+    document.querySelectorAll("[data-qidx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentIdx = Number(btn.dataset.qidx);
+        renderCurrentQuestion();
+      });
+    });
+  }
+
+  function renderCurrentQuestion() {
+    renderStepper();
+    const q = activeQuestions[currentIdx];
+    const inputsEl = document.getElementById("q-inputs");
+    const feedbackEl = document.getElementById("q-feedback");
+    const hintBox = document.getElementById("q-hint-box");
+    const nextBtn = document.getElementById("q-next-btn");
+    const subBtn = document.getElementById("q-submit-btn");
+
+    hintBox.classList.add("hidden");
+    hintUsed = false;
+    selectedOptIdx = null;
+    feedbackEl.innerHTML = "";
+    nextBtn.classList.toggle("hidden", currentIdx >= activeQuestions.length - 1);
+
+    if (!q) {
+      document.getElementById("q-prompt").textContent = "No questions match the selected difficulty filter.";
+      document.getElementById("q-visual").innerHTML = "";
+      inputsEl.innerHTML = "";
+      subBtn.disabled = true;
+      return;
+    }
+
+    subBtn.disabled = false;
+    document.getElementById("q-index-label").textContent = `Question ${currentIdx + 1} of ${activeQuestions.length}`;
+    document.getElementById("q-diff-badge").innerHTML = AptitudeUI.diffBadge(q.difficulty);
+    document.getElementById("q-xp-badge").textContent = `+${q.xp_value || 3} pts`;
+    document.getElementById("q-prompt").textContent = q.prompt;
+    document.getElementById("q-visual").innerHTML = AptitudeUI.renderVisual(q.visual_spec);
+
+    const prevAtt = q.user_attempt;
+    if (q.question_type === "numerical") {
+      inputsEl.innerHTML = `
+        <div>
+          <label class="block text-xs text-ink-muted mb-1" for="q-num-input">Enter exact integer or decimal answer:</label>
+          <input id="q-num-input" type="text" class="cc-input max-w-xs tabular-nums" value="${prevAtt?.numerical_input ? esc(prevAtt.numerical_input) : ""}" placeholder="e.g. 42 or 12.5" />
+        </div>`;
+    } else {
+      selectedOptIdx = prevAtt?.selected_option_index ?? null;
+      inputsEl.innerHTML = (q.options || [])
+        .map((opt, idx) => {
+          const letter = String.fromCharCode(65 + idx);
+          let extra = selectedOptIdx === idx ? "apt-option-selected" : "";
+          if (q.explanation && q.correct_option_index !== undefined) {
+            if (idx === q.correct_option_index) extra = "apt-option-correct";
+            else if (selectedOptIdx === idx && idx !== q.correct_option_index) extra = "apt-option-wrong";
+          }
+          return `
+            <button type="button" data-optidx="${idx}" class="apt-option-card ${extra}">
+              <span class="w-6 h-6 rounded-md border border-line bg-surface flex items-center justify-center text-xs font-semibold shrink-0">${letter}</span>
+              <span class="text-sm leading-relaxed">${esc(opt)}</span>
+            </button>`;
+        })
+        .join("");
+
+      inputsEl.querySelectorAll("[data-optidx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedOptIdx = Number(btn.dataset.optidx);
+          inputsEl.querySelectorAll("[data-optidx]").forEach((b) => b.classList.remove("apt-option-selected"));
+          btn.classList.add("apt-option-selected");
+        });
+      });
+    }
+
+    if (prevAtt && q.explanation) {
+      const verdictBanner = prevAtt.is_correct
+        ? '<div class="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-500">Correct Answer!</div>'
+        : '<div class="rounded-md border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-500">Incorrect — Review the verified explanation below and retry cleanly.</div>';
+      feedbackEl.innerHTML = verdictBanner + AptitudeUI.renderSolutionBox(q);
+    }
+
+    startQuestionTimer();
+  }
+
+  document.getElementById("q-hint-btn").addEventListener("click", async () => {
+    const q = activeQuestions[currentIdx];
+    if (!q) return;
+    try {
+      const res = await CC.api(`/api/aptitude/questions/${q.id}/hint`);
+      hintUsed = true;
+      document.getElementById("q-hint-text").textContent = res.hint;
+      document.getElementById("q-hint-box").classList.remove("hidden");
+    } catch (err) {
+      CC.toast(err.message || "Could not load hint.", "error");
+    }
+  });
+
+  document.getElementById("q-submit-btn").addEventListener("click", async () => {
+    const q = activeQuestions[currentIdx];
+    if (!q) return;
+    const elapsed = Math.max(1, Math.floor((Date.now() - qStartMs) / 1000));
+    const body = { time_spent_seconds: elapsed, hint_used: hintUsed, mode: "topic_practice" };
+    if (q.question_type === "numerical") {
+      body.numerical_input = document.getElementById("q-num-input")?.value ?? "";
+    } else {
+      body.selected_option_index = selectedOptIdx;
+    }
+
+    try {
+      const res = await CC.api(`/api/aptitude/questions/${q.id}/attempt`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      clearInterval(timerHandle);
+
+      // Merge revealed solution into question cache
+      Object.assign(q, res.question);
+      q.user_attempt = {
+        is_correct: res.is_correct,
+        selected_option_index: selectedOptIdx,
+        numerical_input: body.numerical_input,
+      };
+      renderCurrentQuestion();
+
+      const msg = res.is_correct
+        ? (res.points_awarded > 0 ? `Correct! +${res.points_awarded} pts earned.` : "Correct! (Already credited earlier)")
+        : "Not quite right — check the verified solution below.";
+      CC.toast(msg, res.is_correct ? "success" : "info");
+      if ((res.unlocked_badges || []).length) {
+        res.unlocked_badges.forEach((b) => CC.toast(`Badge Unlocked: ${b.title || b.name}!`, "success"));
+      }
+      updateProgressBadges(res.topic_progress);
+    } catch (err) {
+      CC.toast(err.message || "Could not check answer.", "error");
+    }
+  });
+
+  document.getElementById("q-next-btn").addEventListener("click", () => {
+    if (currentIdx < activeQuestions.length - 1) {
+      currentIdx++;
+      renderCurrentQuestion();
+    }
+  });
+
+  document.querySelectorAll(".pdiff-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const d = btn.dataset.pdiff;
+      document.querySelectorAll(".pdiff-btn").forEach((b) => {
+        b.className = `pdiff-btn cursor-pointer px-3 py-1 ${b.dataset.pdiff === d ? "cc-badge-accent" : "cc-badge-neutral"}`;
+      });
+      activeQuestions = d === "all" ? [...allQuestions] : allQuestions.filter((q) => q.difficulty === d);
+      currentIdx = 0;
+      renderCurrentQuestion();
+    });
+  });
+
+  document.getElementById("top-timed-btn").addEventListener("click", async () => {
+    try {
+      const res = await CC.api("/api/aptitude/sessions", {
+        method: "POST",
+        body: JSON.stringify({ mode: "timed_practice", topic_slug: topicSlug, time_limit_minutes: 10 }),
+      });
+      if (res?.session?.id) window.location.href = `/aptitude/test/${res.session.id}`;
+    } catch (err) {
+      CC.toast(err.message || "Could not start timed practice.", "error");
+    }
+  });
+
+  // AI Panel
+  const aiPanel = document.getElementById("ai-panel");
+  document.getElementById("top-ai-toggle").addEventListener("click", () => {
+    aiPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    document.getElementById("ai-input").focus();
+  });
+  document.getElementById("q-ai-q-btn").addEventListener("click", () => {
+    aiPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    document.getElementById("ai-input").focus();
+  });
+
+  function renderSafeAIReply(text) {
+    return esc(text || "")
+      .replace(/\*\*(.+?)\*\*/g, '<strong class="text-ink font-semibold">$1</strong>')
+      .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-subtle text-accent font-mono text-[11px]">$1</code>')
+      .replace(/\n/g, "<br>");
+  }
+
+  async function runAIRequest(mode, customMessage = "") {
+    const out = document.getElementById("ai-response-area");
+    out.textContent = "Thinking...";
+    const activeQ = !panePractice.classList.contains("hidden") ? activeQuestions[currentIdx] : null;
+    try {
+      const fullReply = await AptitudeUI.streamAI(
+        {
+          mode,
+          topic_slug: topicSlug,
+          question_id: activeQ ? activeQ.id : null,
+          message: customMessage,
+        },
+        {
+          onChunk: (_delta, accumulated) => {
+            out.innerHTML = renderSafeAIReply(accumulated);
+          },
+        }
+      );
+      out.innerHTML = fullReply ? renderSafeAIReply(fullReply) : "No reply returned.";
+    } catch (err) {
+      out.textContent = err.message || "AI Tutor unavailable.";
+    }
+  }
+
+  document.querySelectorAll(".ai-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => runAIRequest(btn.dataset.aimode));
+  });
+  document.getElementById("ai-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("ai-input");
+    const msg = input.value.trim();
+    if (!msg) return;
+    const mode = !panePractice.classList.contains("hidden") ? "hint" : "concept";
+    runAIRequest(mode, msg);
+  });
+
+  // Initial Load
+  try {
+    const data = await CC.api(`/api/aptitude/topics/${encodeURIComponent(topicSlug)}`);
+    topicData = data.topic;
+    allQuestions = data.questions || [];
+    activeQuestions = [...allQuestions];
+
+    document.getElementById("top-cat-link").textContent = topicData.category_name || "Category";
+    document.getElementById("top-cat-link").href = `/aptitude/category/${topicData.category_slug}`;
+    document.getElementById("top-module-label").textContent = `${topicData.module_code || ""}. ${topicData.module_title || ""}`;
+    document.getElementById("top-title").textContent = `#${topicData.topic_number} ${topicData.title}`;
+    document.getElementById("top-summary").textContent = topicData.summary;
+    document.getElementById("top-priority-badge").innerHTML = AptitudeUI.priorityBadge(topicData.priority_level);
+    document.getElementById("tab-q-count").textContent = `(${allQuestions.length})`;
+
+    const prereqs = topicData.prerequisites || [];
+    document.getElementById("top-prereqs").innerHTML = prereqs.length
+      ? '<span class="text-ink-faint">Prerequisites:</span> ' +
+        prereqs.map((p) => `<a href="/aptitude/topic/${esc(p.slug)}" class="cc-badge-neutral hover:border-accent">${esc(p.title)}</a>`).join("")
+      : '<span class="text-ink-faint">Standalone core topic — no prerequisites required.</span>';
+
+    if (data.neighbors?.prev) {
+      const el = document.getElementById("nav-prev");
+      el.href = `/aptitude/topic/${data.neighbors.prev.slug}`;
+      el.classList.remove("hidden");
+    }
+    if (data.neighbors?.next) {
+      const el = document.getElementById("nav-next");
+      el.href = `/aptitude/topic/${data.neighbors.next.slug}`;
+      el.classList.remove("hidden");
+    }
+
+    document.getElementById("c-definition").textContent = topicData.definition;
+    const subtopics = topicData.subtopics || [];
+    const subWrap = document.getElementById("c-subtopics-wrap");
+    if (subtopics.length && subWrap) {
+      subWrap.classList.remove("hidden");
+      subWrap.innerHTML = '<span class="text-xs text-ink-faint mr-1">Subtopics:</span>' + subtopics.map((s) => `<span class="cc-badge-neutral">${esc(s)}</span>`).join("");
+    }
+    const objectives = topicData.learning_objectives || [];
+    const objCard = document.getElementById("c-objectives-card");
+    if (objectives.length && objCard) {
+      objCard.classList.remove("hidden");
+      document.getElementById("c-objectives").innerHTML = objectives.map((o) => `<li>${esc(o)}</li>`).join("");
+    }
+    document.getElementById("c-method").textContent = topicData.step_by_step_method;
+    document.getElementById("c-formulas").innerHTML = (topicData.formulas_rules || []).map((f) => `<li>${esc(f)}</li>`).join("");
+    document.getElementById("c-shortcuts").innerHTML = (topicData.shortcuts || []).map((s) => `<li>${esc(s)}</li>`).join("");
+    document.getElementById("c-tips").innerHTML = (topicData.exam_tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
+
+    document.getElementById("c-examples").innerHTML = (topicData.solved_examples || [])
+      .map(
+        (ex, i) => `
+        <details ${i === 0 ? "open" : ""} class="rounded-lg border border-line bg-elevated p-3.5">
+          <summary class="text-sm font-semibold text-ink cursor-pointer">${esc(ex.title || `Example ${i + 1}`)}</summary>
+          <p class="mt-2 text-xs text-ink font-medium">${esc(ex.question)}</p>
+          <p class="mt-1.5 text-xs text-ink-muted leading-relaxed">${esc(ex.solution_steps)}</p>
+          <div class="mt-2 inline-block text-xs font-semibold text-emerald-500">Answer: ${esc(ex.answer)}</div>
+        </details>`
+      )
+      .join("");
+
+    document.getElementById("c-mistakes").innerHTML = (topicData.common_mistakes || [])
+      .map(
+        (m) => `
+        <div class="rounded-md border border-line bg-elevated p-2.5">
+          <div class="text-ink font-medium">${esc(m.mistake)}</div>
+          <div class="text-emerald-500 mt-1">Fix: ${esc(m.fix)}</div>
+        </div>`
+      )
+      .join("");
+
+    updateProgressBadges(data.progress || { status: "not_started", accuracy_pct: 0, unique_correct: 0 });
+    renderCurrentQuestion();
+
+    const aiStatus = document.getElementById("ai-status-pill");
+    if (data.ai_configured) {
+      aiStatus.className = "cc-badge-easy text-[11px]";
+      aiStatus.textContent = "Gemini Connected";
+    } else {
+      aiStatus.className = "cc-badge-neutral text-[11px]";
+      aiStatus.textContent = "API Key Not Set";
+    }
+  } catch (err) {
+    CC.toast(err.message || "Failed to load topic details.", "error");
+  }
+});
+</script>
+{% endblock %}

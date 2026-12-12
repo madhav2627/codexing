@@ -7,6 +7,8 @@
     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
   {% elif name == 'problems' %}
     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+  {% elif name == 'aptitude' %}
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg>
   {% elif name == 'ide' %}
     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="16" y2="15"/></svg>
   {% elif name == 'contests' %}
@@ -30,7 +32,7 @@
   {% endif %}
 {% endmacro %}
 
-{% macro render_nav_link(href, key, label, icon_name) %}
+{% macro render_nav_link(href, key, label, icon_name, badge=None) %}
   {% set is_active = (active_nav == key) %}
   <a href="{{ href }}"
      data-nav-label="{{ label }}"
@@ -41,6 +43,9 @@
     {% endif %}
     <span class="transition-transform duration-150 group-hover:scale-105">{{ nav_icon(icon_name) }}</span>
     <span class="cc-sidebar-text truncate">{{ label }}</span>
+    {% if badge %}
+    <span class="cc-sidebar-text ml-auto inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-accent/15 text-accent border border-accent/25">{{ badge }}</span>
+    {% endif %}
   </a>
 {% endmacro %}
 
@@ -71,6 +76,7 @@
           {{ render_nav_link('/dashboard', 'dashboard', 'Dashboard', 'dashboard') }}
           {{ render_nav_link('/learn', 'learn', 'Learn', 'learn') }}
           {{ render_nav_link('/problems', 'problems', 'Problems', 'problems') }}
+          {{ render_nav_link('/aptitude', 'aptitude', 'Aptitude', 'aptitude', badge='NEW') }}
           {{ render_nav_link('/ide', 'ide', 'Practice IDE', 'ide') }}
           {{ render_nav_link('/contests', 'contests', 'Contests', 'contests') }}
           {{ render_nav_link('/leaderboard', 'leaderboard', 'Leaderboard', 'leaderboard') }}
@@ -90,6 +96,31 @@
           {{ render_nav_link('/admin/test-cases', 'admin_test_cases', 'Test Case Manager', 'testcases') }}
           {{ render_nav_link('/admin/students', 'admin_students', 'Student Management', 'students') }}
           {{ render_nav_link('/admin/contests', 'admin_contests', 'Contest Manager', 'contests') }}
+          {% set is_apt_admin = active_nav and active_nav.startswith('admin_aptitude') %}
+          <details class="group/apt" {{ 'open' if is_apt_admin else '' }}>
+            <summary class="cc-nav-link list-none cursor-pointer flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all duration-150 {{ 'bg-accent-subtle text-accent border border-accent/20 shadow-xs' if is_apt_admin else 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent' }}">
+              <span>{{ nav_icon('aptitude') }}</span>
+              <span class="cc-sidebar-text truncate">Aptitude Management</span>
+              <svg class="cc-sidebar-text w-3.5 h-3.5 ml-auto shrink-0 transition-transform duration-150 group-open/apt:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="cc-sidebar-text mt-1 ml-3 pl-2.5 border-l border-line space-y-0.5">
+              {% for href, nav_key, sub_label in [
+                ('/admin/aptitude', 'admin_aptitude_overview', 'Overview'),
+                ('/admin/aptitude/syllabus', 'admin_aptitude_syllabus', 'Syllabus Management'),
+                ('/admin/aptitude/questions', 'admin_aptitude_questions', 'Question Bank'),
+                ('/admin/aptitude/import', 'admin_aptitude_import', 'Bulk Question Upload'),
+                ('/admin/aptitude/mocks', 'admin_aptitude_mocks', 'Mock Test Manager'),
+                ('/admin/aptitude/daily', 'admin_aptitude_daily', 'Daily Challenge Manager'),
+                ('/admin/aptitude/ai-settings', 'admin_aptitude_ai', 'AI Settings'),
+                ('/admin/aptitude/analytics', 'admin_aptitude_analytics', 'Performance Analytics'),
+              ] %}
+              <a href="{{ href }}"
+                 class="block rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors truncate {{ 'bg-accent-subtle text-accent' if active_nav == nav_key else 'text-ink-muted hover:text-ink hover:bg-elevated' }}">
+                {{ sub_label }}
+              </a>
+              {% endfor %}
+            </div>
+          </details>
           {{ render_nav_link('/admin/analytics', 'admin_analytics', 'Analytics', 'analytics') }}
           {{ render_nav_link('/admin/settings', 'admin_settings', 'Settings', 'settings') }}
         </div>

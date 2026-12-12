@@ -1,0 +1,154 @@
+{% extends "app_shell.html" %}
+{% block title %}Aptitude Management Overview{% endblock %}
+{% block page_heading %}Aptitude Management &mdash; Overview{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 cc-animate-in">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Aptitude Management Overview</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Live metrics across syllabus modules, question bank, mocks, daily challenges, and student attempts.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/admin/aptitude/syllabus" class="cc-btn-secondary text-xs">Manage Syllabus</a>
+      <a href="/admin/aptitude/import" class="cc-btn-secondary text-xs">Bulk / PDF Upload</a>
+      <a href="/admin/aptitude/mocks" class="cc-btn-primary text-xs">Mock Test Manager</a>
+    </div>
+  </div>
+
+  <!-- 10 KPI Stat Cards matching exact user overview metrics -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 cc-animate-in">
+    <div class="cc-card p-4">
+      <p class="text-xs text-ink-muted">Categories</p>
+      <p id="ov-cats" class="mt-1.5 text-2xl font-semibold text-ink tabular-nums">0</p>
+      <p class="mt-1 text-[11px] text-ink-faint">Syllabus domains</p>
+    </div>
+    <div class="cc-card p-4">
+      <p class="text-xs text-ink-muted">Modules &amp; Topics</p>
+      <p class="mt-1.5 text-2xl font-semibold text-ink tabular-nums"><span id="ov-mods">0</span> / <span id="ov-topics">0</span></p>
+      <p class="mt-1 text-[11px] text-ink-faint"><span id="ov-pub-topics">0</span> published topics</p>
+    </div>
+    <div class="cc-card p-4">
+      <p class="text-xs text-ink-muted">Question Bank</p>
+      <p id="ov-total-q" class="mt-1.5 text-2xl font-semibold text-ink tabular-nums">0</p>
+      <p class="mt-1 text-[11px] text-ink-faint"><span id="ov-pub-q" class="text-emerald-500">0</span> pub · <span id="ov-draft-q" class="text-amber-500">0</span> draft</p>
+    </div>
+    <div class="cc-card p-4">
+      <p class="text-xs text-ink-muted">Mocks &amp; Daily</p>
+      <p class="mt-1.5 text-2xl font-semibold text-ink tabular-nums"><span id="ov-mocks">0</span> / <span id="ov-daily">0</span></p>
+      <p class="mt-1 text-[11px] text-ink-faint">Mock tests / active daily</p>
+    </div>
+    <div class="cc-card p-4">
+      <p class="text-xs text-ink-muted">Attempts &amp; Accuracy</p>
+      <p id="ov-attempts" class="mt-1.5 text-2xl font-semibold text-ink tabular-nums">0</p>
+      <p class="mt-1 text-[11px] text-ink-faint">Avg accuracy: <strong id="ov-acc" class="text-emerald-500">0%</strong></p>
+    </div>
+  </div>
+
+  <!-- Quick Links Bar -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <a href="/admin/aptitude/questions" class="cc-card-interactive p-4 block">
+      <div class="text-sm font-semibold text-ink">Question Bank</div>
+      <p class="text-xs text-ink-muted mt-0.5">Filter, edit, preview, publish, or archive.</p>
+    </a>
+    <a href="/admin/aptitude/import" class="cc-card-interactive p-4 block">
+      <div class="text-sm font-semibold text-ink">PDF / CSV / JSON Import</div>
+      <p class="text-xs text-ink-muted mt-0.5">Upload scanned/text PDFs or bulk sheets.</p>
+    </a>
+    <a href="/admin/aptitude/daily" class="cc-card-interactive p-4 block">
+      <div class="text-sm font-semibold text-ink">Daily Challenge Manager</div>
+      <p class="text-xs text-ink-muted mt-0.5">Schedule or inspect daily 3-Q challenges.</p>
+    </a>
+    <a href="/admin/aptitude/analytics" class="cc-card-interactive p-4 block">
+      <div class="text-sm font-semibold text-ink">Performance Analytics</div>
+      <p class="text-xs text-ink-muted mt-0.5">Hardest topics &amp; high-error-rate alerts.</p>
+    </a>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Recent Activity Log -->
+    <div class="lg:col-span-6 cc-card p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Recent Content Activity</h3>
+        <span class="text-xs text-ink-faint">Audit Log</span>
+      </div>
+      <div id="ov-audit-list" class="divide-y divide-line text-xs">
+        <p class="py-6 text-center text-ink-faint">Loading recent activity...</p>
+      </div>
+    </div>
+
+    <!-- Recently Added Questions -->
+    <div class="lg:col-span-6 cc-card p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Recently Added Questions</h3>
+        <a href="/admin/aptitude/questions" class="text-xs text-accent hover:underline">View All &rarr;</a>
+      </div>
+      <div id="ov-recent-qs" class="divide-y divide-line text-xs">
+        <p class="py-6 text-center text-ink-faint">Loading recent questions...</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const esc = CC.escapeHtml;
+  try {
+    const data = await CC.api("/api/admin/aptitude/overview");
+    const s = data.stats || {};
+    document.getElementById("ov-cats").textContent = s.total_categories || 0;
+    document.getElementById("ov-mods").textContent = s.total_modules || 0;
+    document.getElementById("ov-topics").textContent = s.total_topics || 0;
+    document.getElementById("ov-pub-topics").textContent = s.published_topics || 0;
+    document.getElementById("ov-total-q").textContent = s.total_questions || 0;
+    document.getElementById("ov-pub-q").textContent = s.published_questions || 0;
+    document.getElementById("ov-draft-q").textContent = s.draft_questions || 0;
+    document.getElementById("ov-mocks").textContent = s.total_mock_tests || 0;
+    document.getElementById("ov-daily").textContent = s.active_daily_challenges || 0;
+    document.getElementById("ov-attempts").textContent = s.total_student_attempts || 0;
+    document.getElementById("ov-acc").textContent = `${s.overall_student_accuracy || 0}%`;
+
+    const logs = data.recent_activity || [];
+    document.getElementById("ov-audit-list").innerHTML = logs.length
+      ? logs
+          .map(
+            (l) => `
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-medium text-ink">${esc(l.summary)}</div>
+              <div class="text-[11px] text-ink-faint font-mono mt-0.5">${esc(l.action)} · ${esc(l.actor_email)}</div>
+            </div>
+            <span class="text-[11px] text-ink-faint shrink-0">${esc((l.created_at || "").slice(0, 16).replace("T", " "))}</span>
+          </div>`
+          )
+          .join("")
+      : '<p class="py-6 text-center text-ink-faint">No administrative actions recorded yet.</p>';
+
+    const qs = data.recent_questions || [];
+    document.getElementById("ov-recent-qs").innerHTML = qs.length
+      ? qs
+          .map(
+            (q) => `
+          <div class="py-2.5 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-medium text-ink truncate">${esc(q.prompt)}</div>
+              <div class="text-[11px] text-ink-faint mt-0.5">${esc(q.category_name || "")} · ${esc(q.topic_title || "")}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${AptAdmin.diffBadge(q.difficulty)}
+              ${AptAdmin.statusBadge(q.status)}
+            </div>
+          </div>`
+          )
+          .join("")
+      : '<p class="py-6 text-center text-ink-faint">No questions found.</p>';
+  } catch (err) {
+    CC.toast(err.message || "Failed to load Aptitude Admin overview.", "error");
+  }
+});
+</script>
+{% endblock %}

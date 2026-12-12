@@ -1,0 +1,166 @@
+{% extends "app_shell.html" %}
+{% block title %}Daily Challenge Manager{% endblock %}
+{% block page_heading %}Aptitude &mdash; Daily Challenge Manager{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold text-ink">Daily Challenge Manager</h2>
+      <p class="mt-0.5 text-sm text-ink-muted">Schedule curated daily sprints, inspect participation, and manage publication status.</p>
+    </div>
+    <button id="dc-new-btn" type="button" class="cc-btn-primary text-xs self-start">+ Schedule Daily Challenge</button>
+  </div>
+
+  <div class="cc-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-line bg-elevated text-ink-muted">
+            <th class="py-3 px-4">Date &amp; Title</th>
+            <th class="py-3 px-3">Questions / Bonus</th>
+            <th class="py-3 px-3">Status</th>
+            <th class="py-3 px-3">Participation &amp; Accuracy</th>
+            <th class="py-3 px-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dc-tbody" class="divide-y divide-line">
+          <tr><td colspan="5" class="py-8 text-center text-ink-faint">Loading daily challenges...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="dc-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4">
+  <div class="cc-card max-w-lg w-full p-6 space-y-4 cc-modal-in text-xs">
+    <h3 id="dc-modal-title" class="text-base font-semibold text-ink">Schedule Daily Challenge</h3>
+    <form id="dc-form" class="space-y-3">
+      <input id="dcf-id" type="hidden" />
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-ink-muted block mb-1">Challenge Date *</label><input id="dcf-date" type="date" required class="cc-input" /></div>
+        <div><label class="text-ink-muted block mb-1">Bonus XP</label><input id="dcf-bonus" type="number" min="1" value="15" class="cc-input" /></div>
+      </div>
+      <div><label class="text-ink-muted block mb-1">Title</label><input id="dcf-title" type="text" class="cc-input" value="Daily Aptitude Challenge" /></div>
+      <div>
+        <label class="text-ink-muted block mb-1">Question IDs (comma-separated, e.g. 1, 206, 376)</label>
+        <input id="dcf-qids" type="text" required class="cc-input font-mono" placeholder="1, 206, 376" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-ink-muted block mb-1">Status</label>
+          <select id="dcf-status" class="cc-select w-full">
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+        <div class="flex items-end pb-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-ink"><input id="dcf-dup" type="checkbox" class="rounded" /> Allow duplicate on date</label>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="dcf-cancel" type="button" class="cc-btn-secondary">Cancel</button>
+        <button type="submit" class="cc-btn-primary">Save Challenge</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/aptitude.js"></script>
+<script src="/static/js/aptitude_admin.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const esc = CC.escapeHtml;
+  const modal = document.getElementById("dc-modal");
+  let cache = [];
+
+  document.getElementById("dcf-cancel").addEventListener("click", () => { modal.classList.add("hidden"); modal.classList.remove("flex"); });
+
+  async function load() {
+    const res = await CC.api("/api/admin/aptitude/daily");
+    cache = res.challenges || [];
+    const tbody = document.getElementById("dc-tbody");
+    if (!cache.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-ink-faint">No daily challenges scheduled yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = cache
+      .map(
+        (d) => `
+      <tr class="hover:bg-elevated">
+        <td class="py-3 px-4"><div class="font-semibold text-ink">${esc(d.challenge_date)}</div><div class="text-[11px] text-ink-muted">${esc(d.title)}</div></td>
+        <td class="py-3 px-3 tabular-nums">${d.question_count} Qs · +${d.bonus_points} XP</td>
+        <td class="py-3 px-3">${AptAdmin.statusBadge(d.status)}</td>
+        <td class="py-3 px-3 tabular-nums">${d.participation_count} joined (${d.completed_count} finished) · ${d.average_accuracy_pct}% avg</td>
+        <td class="py-3 px-4 text-right space-x-1">
+          <button type="button" data-prev="${d.id}" class="cc-btn-ghost px-2 py-1">Preview</button>
+          <button type="button" data-edit="${d.id}" class="cc-btn-ghost px-2 py-1">Edit</button>
+          <button type="button" data-st="${d.id}" data-nst="${d.status === "published" ? "draft" : "published"}" class="cc-btn-ghost px-2 py-1">${d.status === "published" ? "Unpub" : "Pub"}</button>
+        </td>
+      </tr>`
+      )
+      .join("");
+
+    tbody.querySelectorAll("[data-prev]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const res = await CC.api(`/api/admin/aptitude/daily/${b.dataset.prev}/preview`);
+        AptAdmin.openQuestionsPreviewModal(`Daily Preview: ${res.challenge.challenge_date}`, res.questions || []);
+      })
+    );
+    tbody.querySelectorAll("[data-edit]").forEach((b) =>
+      b.addEventListener("click", () => openModal(cache.find((x) => x.id === Number(b.dataset.edit))))
+    );
+    tbody.querySelectorAll("[data-st]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        await CC.api(`/api/admin/aptitude/daily/${b.dataset.st}/status`, { method: "PATCH", body: { status: b.dataset.nst } });
+        CC.toast("Challenge status updated.", "success");
+        load();
+      })
+    );
+  }
+
+  function openModal(d) {
+    document.getElementById("dc-modal-title").textContent = d ? `Edit Daily Challenge (${d.challenge_date})` : "Schedule Daily Challenge";
+    document.getElementById("dcf-id").value = d ? d.id : "";
+    document.getElementById("dcf-date").value = d ? d.challenge_date : new Date().toISOString().slice(0, 10);
+    document.getElementById("dcf-title").value = d ? d.title : "Daily Aptitude Challenge";
+    document.getElementById("dcf-bonus").value = d ? d.bonus_points : 15;
+    document.getElementById("dcf-qids").value = d ? (d.question_ids || []).join(", ") : "";
+    document.getElementById("dcf-status").value = d ? d.status : "published";
+    document.getElementById("dcf-dup").checked = d ? d.allow_multiple_on_date : false;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  document.getElementById("dc-new-btn").addEventListener("click", () => openModal(null));
+  document.getElementById("dc-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("dcf-id").value;
+    const qids = document.getElementById("dcf-qids").value.split(/[\s,]+/).filter((x) => /^\d+$/.test(x)).map(Number);
+    try {
+      await CC.api(id ? `/api/admin/aptitude/daily/${id}` : "/api/admin/aptitude/daily", {
+        method: id ? "PUT" : "POST",
+        body: {
+          challenge_date: document.getElementById("dcf-date").value,
+          title: document.getElementById("dcf-title").value,
+          bonus_points: Number(document.getElementById("dcf-bonus").value || 15),
+          question_ids: qids,
+          status: document.getElementById("dcf-status").value,
+          allow_multiple_on_date: document.getElementById("dcf-dup").checked,
+        },
+      });
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      CC.toast("Daily Challenge saved.", "success");
+      load();
+    } catch (err) { CC.toast(err.message, "error"); }
+  });
+
+  load().catch((err) => CC.toast(err.message, "error"));
+});
+</script>
+{% endblock %}
