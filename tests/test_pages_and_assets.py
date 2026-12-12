@@ -14,6 +14,8 @@ def test_static_assets_available(client):
         "/static/js/monaco-helper.js",
         "/static/vendor/monaco/vs/loader.js",
         "/static/vendor/chartjs/chart.umd.js",
+        "/static/manifest.webmanifest",
+        "/static/icons/codexing-icon.svg",
     ]:
         resp = client.get(asset)
         assert resp.status_code == 200, f"Missing static asset {asset}"

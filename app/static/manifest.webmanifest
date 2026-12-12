@@ -1,0 +1,18 @@
+{
+  "name": "Codexing",
+  "short_name": "Codexing",
+  "description": "Learn programming, practice DSA & Aptitude, run code, and manage cohorts on Codexing.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "/static/icons/codexing-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
